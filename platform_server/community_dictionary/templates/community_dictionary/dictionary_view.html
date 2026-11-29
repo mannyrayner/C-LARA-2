@@ -1,0 +1,6 @@
+{% load i18n %}{% if view_label %}
+<aside class="dictionary-view{% if visitor %} dictionary-view-visitor{% endif %}" aria-label="{% translate 'Dictionary view' %}">
+  <div><strong>{{ view_label }}</strong>{% if role_label %}<span class="dictionary-view-role"> · {{ role_label }}</span>{% endif %}</div>
+  {% if switch_url %}<a href="{{ switch_url }}">{{ switch_label }}</a>{% endif %}
+</aside>
+{% endif %}
