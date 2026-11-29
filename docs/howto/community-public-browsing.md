@@ -30,6 +30,11 @@ A banner above the dictionary navigation identifies the current page as
 Owner, Co-owner, Coordinator, Editor or Member. These labels describe this
 dictionary, not your site-wide account privileges.
 
+On member pages, **Menu → Dictionary settings** opens the current dictionary's
+settings. The same page remains available through **Dictionary options → Settings**
+on the member browsing page. Visitor pages offer the member-view switch to people
+with active member access.
+
 An owner or member can still be browsing the public visitor pages. If you have
 active member access, **Switch to member view** returns to your member tools;
 on the visitor Practise page it opens member Practise directly. The reverse
