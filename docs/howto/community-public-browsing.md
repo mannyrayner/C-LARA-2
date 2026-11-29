@@ -23,6 +23,20 @@ link on their home page. Public routes work for signed-in outsiders too. Withdra
 from a project still blocks member access and contributions, but cannot stop someone
 viewing material that the remaining community has made available to everyone.
 
+## Which view am I using?
+
+A banner above the dictionary navigation identifies the current page as
+**Visitor view** or **Member view**. Member view also names your dictionary role:
+Owner, Co-owner, Coordinator, Editor or Member. These labels describe this
+dictionary, not your site-wide account privileges.
+
+An owner or member can still be browsing the public visitor pages. If you have
+active member access, **Switch to member view** returns to your member tools;
+on the visitor Practise page it opens member Practise directly. The reverse
+link is offered only when public browsing is enabled. Invitations must be
+accepted first. Visitor flashcards and letter games do not require membership;
+**Describe a picture** is available through member Practise.
+
 ## Available to visitors
 
 - Pictures, Words and Sentences tabs, search and category filtering.

@@ -150,3 +150,10 @@
 @media(max-width:700px) { .browse-heading { gap: 6px; margin-bottom: 14px; } }
 
 .game-return { position:sticky; top:.5rem; z-index:5; width:fit-content; margin:0 0 1rem; }
+
+/* Always distinguish the current page view from the person's membership role. */
+.dictionary-view{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 18px;padding:6px max(20px,calc((100vw - 1060px)/2 + 24px));background:#e9f1e8;border-bottom:1px solid #bccfbd;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.dictionary-view-visitor{background:#fff2d9;border-bottom-color:#dcc79f}
+.dictionary-view>div{padding:8px 0;min-width:0}
+.dictionary-view a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+@media(max-width:700px){.dictionary-view{padding:4px 20px;gap:0 12px}}
