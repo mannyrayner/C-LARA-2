@@ -83,3 +83,27 @@ class DictionaryViewTests(TestCase):
             banner = self.banner(self.client.get(self.url('practice')))
             self.assertIn(member, banner)
             self.assertIn(' · ' + role, banner)
+
+    def test_members_see_sharing_status_and_explanation_while_owner_roles_keep_controls(self):
+        self.dictionary.discoverable = True
+        self.dictionary.save()
+        settings = self.url('settings')
+        discovery_action = 'action="' + self.url('discovery-setting') + '"'
+        public_action = 'action="' + self.url('public-access') + '"'
+        explanation = 'Only owners and co-owners can change discoverability and public browsing.'
+        for role in ['member', 'editor', 'coordinator']:
+            Membership.objects.filter(dictionary=self.dictionary, user=self.member).update(role=role)
+            response = self.client.get(settings)
+            self.assertContains(response, explanation)
+            self.assertContains(response, 'On — listed in Find dictionaries')
+            self.assertContains(response, 'Off — members only')
+            self.assertNotContains(response, discovery_action)
+            self.assertNotContains(response, public_action)
+        for user in [self.owner, self.member]:
+            if user == self.member:
+                Membership.objects.filter(dictionary=self.dictionary, user=user).update(role='co_owner')
+            self.client.force_login(user)
+            response = self.client.get(settings)
+            self.assertContains(response, discovery_action)
+            self.assertContains(response, public_action)
+            self.assertNotContains(response, explanation)

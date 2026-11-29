@@ -8832,3 +8832,12 @@ msgstr "Prejsť na zobrazenie pre návštevníkov"
 
 msgid "Dictionary view"
 msgstr "Zobrazenie slovníka"
+
+msgid "Sharing settings"
+msgstr "Nastavenia zdieľania"
+
+msgid "Only owners and co-owners can change discoverability and public browsing. Ask an owner or co-owner to change these settings."
+msgstr "Vyhľadateľnosť a verejné prezeranie môžu meniť iba vlastníci a spoluvlastníci. O zmenu týchto nastavení požiadajte vlastníka alebo spoluvlastníka."
+
+msgid "Owners and co-owners manage the dictionary's name, languages and AI options."
+msgstr "Názov, jazyky a možnosti umelej inteligencie slovníka spravujú vlastníci a spoluvlastníci."

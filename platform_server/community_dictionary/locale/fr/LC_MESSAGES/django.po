@@ -8955,3 +8955,12 @@ msgstr "Passer à la vue visiteur"
 
 msgid "Dictionary view"
 msgstr "Vue du dictionnaire"
+
+msgid "Sharing settings"
+msgstr "Paramètres de partage"
+
+msgid "Only owners and co-owners can change discoverability and public browsing. Ask an owner or co-owner to change these settings."
+msgstr "Seuls les propriétaires et copropriétaires peuvent modifier la présence dans la liste publique et la consultation publique. Demandez à l’un d’eux de modifier ces paramètres."
+
+msgid "Owners and co-owners manage the dictionary's name, languages and AI options."
+msgstr "Les propriétaires et copropriétaires gèrent le nom, les langues et les options d’IA du dictionnaire."
