@@ -14,6 +14,7 @@
     <summary>{% translate "Menu" %}{% if invitation_count %} <span class="badge">{{ invitation_count }}</span>{% endif %}</summary>
     <div class="account account-menu-content">
       {% if request.user.is_authenticated %}
+        {% if dictionary and not public_browsing %}<a href="{% url 'community_dictionary:settings' dictionary.pk %}">{% translate "Dictionary settings" %}</a>{% endif %}
         <a href="{% url 'community_dictionary:home' %}?choose=1">{% translate "Choose a language" %}</a>
         <a href="{% url 'community_dictionary:manage' %}">{% translate "My dictionaries" %}</a>
         {% if invitation_count %}<a href="{% url 'community_dictionary:manage' %}">{% translate "You’re invited" %} ({{ invitation_count }})</a>{% endif %}

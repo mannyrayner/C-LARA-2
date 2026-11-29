@@ -2,6 +2,12 @@
 {% block title %}{% translate "Settings" %}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate "Settings" %}</h1>
+{% if not owner %}<section class="panel" id="sharing-summary"><h2>{% translate "Sharing settings" %}</h2>
+<p>{% translate "Only owners and co-owners can change discoverability and public browsing. Ask an owner or co-owner to change these settings." %}</p>
+<p><strong>{% translate "Discoverability" %}:</strong> {% if dictionary.discoverable and not dictionary.hidden %}{% translate "On — listed in Find dictionaries" %}{% else %}{% translate "Off — not listed" %}{% endif %}</p>
+<p><strong>{% translate "Public browsing" %}:</strong> {% if dictionary.public_browsing_enabled and not dictionary.hidden %}{% translate "On — anyone can browse" %}{% else %}{% translate "Off — members only" %}{% endif %}</p>
+<p><a href="{% url 'community_dictionary:people' dictionary.pk %}">{% translate "People" %}</a></p>
+</section>{% endif %}
 <section class="panel" id="personal-workflow"><h2>{% translate "My way of adding pictures" %}</h2>
 <p>{% translate "Choose your own workflow for this dictionary. It is remembered across logins; other members keep their own choice." %}</p>
 <p><strong>{% translate "Picture, confirm and finish" %}:</strong> {% translate "Save a picture, confirm its description in your explanation language, and let the app finish the sentence, words and audio." %}</p>
@@ -74,7 +80,7 @@
 <section class="panel"><h2>{% translate "Dictionary settings" %}</h2>
 <form method="post" class="stack">{% csrf_token %}{{ settings_form.as_p }}<button>{% translate "Save settings" %}</button></form>
 </section>
-{% else %}<p class="help">{% translate "The dictionary owner manages its name, languages and AI options." %}</p>{% endif %}
+{% else %}<p class="help">{% translate "Owners and co-owners manage the dictionary's name, languages and AI options." %}</p>{% endif %}
 {% if editor %}<section class="panel"><h2>{% translate "Image style" %}</h2>
 {% if dictionary.image_generation_enabled %}
 <p>{% translate "Choose the shared style for AI-generated pictures." %}</p>
