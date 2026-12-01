@@ -10,4 +10,4 @@ exec /usr/bin/systemd-run --quiet --wait --pipe --collect \
   --property=RuntimeMaxSec=90 --property=TimeoutStopSec=15 \
   --property=WorkingDirectory=/srv/C-LARA-2-staging/platform_server \
   --property=EnvironmentFile=/etc/clara-staging.env \
-  /srv/C-LARA-2-staging/.venv/bin/python manage.py "$@"
+  /srv/C-LARA-2-staging/.venv/bin/python manage.py "$@" --settings=platform_server.staging_settings

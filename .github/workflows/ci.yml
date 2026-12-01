@@ -88,6 +88,13 @@ jobs:
           . .venv/bin/activate
           pip install -r requirements.txt -r requirements-dev.txt
       
+      - name: Staging launcher settings regression with real Django
+        env:
+          CLARA_REQUIRE_DJANGO_SETTINGS_TEST: "1"
+        run: |
+          . .venv/bin/activate
+          python -m unittest discover -s ops/community_deploy/tests -p test_staging_settings.py -v
+
       - name: Community dictionary workflow and access tests
         run: |
           . .venv/bin/activate

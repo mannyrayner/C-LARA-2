@@ -96,14 +96,14 @@ def setup(config,clients):
         '--property=User=clara-staging','--property=Group=www-data',
         '--property=WorkingDirectory='+REPO+'/platform_server','--property=EnvironmentFile=/etc/clara-staging.env',
         REPO+'/.venv/bin/python','manage.py']
-    command(manage+['migrate','--noinput'])
+    command(manage+['migrate','--noinput','--settings=platform_server.staging_settings'])
     command(['/usr/bin/install','-d','-o','clara-staging','-g','www-data',REPO+'/platform_server/staticfiles'])
-    command(manage+['collectstatic','--noinput'])
+    command(manage+['collectstatic','--noinput','--settings=platform_server.staging_settings'])
     temporary=Path('/var/lib/clara-staging-private/fixture-credentials.json')
     temporary.write_text(json.dumps(secret));os.chmod(temporary,0o400)
     os.chown(temporary,pwd.getpwnam('clara-staging').pw_uid,-1)
     fixture=Path('/var/lib/clara-staging-private/fixture.json')
-    try:command(manage+['community_staging_seed','--secret-file',str(temporary),'--output',str(fixture)])
+    try:command(manage+['community_staging_seed','--secret-file',str(temporary),'--output',str(fixture),'--settings=platform_server.staging_settings'])
     finally:temporary.unlink(missing_ok=True)
     clients['s3'].put_object(Bucket=config['state_bucket'],Key='staging/fixture.json',
         Body=fixture.read_bytes(),ServerSideEncryption='AES256',ContentType='application/json')
