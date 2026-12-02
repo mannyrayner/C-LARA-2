@@ -165,11 +165,11 @@ class CaptureLimitTests(TestCase):
             self.assertFalse(AIUsageCharge.objects.exists())
         self.ai.assert_not_called();self.tts.assert_not_called()
 
-    def test_regular_settings_cannot_bypass_confirmation_and_new_copies_start_at_fifty(self):
+    def test_regular_settings_cannot_bypass_confirmation_and_new_copies_start_at_one_hundred(self):
         self.client.force_login(self.owner)
         self.client.post(self.url('settings'),{'name':'Swedish','language':'Swedish','explanation_language':'English',
             'tts_enabled':'on','sentence_capture_enabled':'on','capture_daily_limit':500})
         self.d.refresh_from_db();self.assertEqual(self.d.capture_daily_limit,10)
         self.image();self.d.capture_daily_limit=50;self.d.save()
         copy=image_copy.create(self.d,self.owner,'New image-only copy')
-        self.assertEqual(copy.capture_daily_limit,50)
+        self.assertEqual(copy.capture_daily_limit,100)

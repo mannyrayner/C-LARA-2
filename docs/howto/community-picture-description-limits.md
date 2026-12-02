@@ -11,7 +11,7 @@ allowed in 24 hours, choose **Preview daily cost**, then approve the estimate an
 choose **Confirm**. Going back without confirming changes nothing. Owners and co-owners
 can change this shared setting; members can see usage when starting a description.
 
-- Newly created, image-only copied and language-ported dictionaries start at **50**.
+- Newly created, image-only copied and language-ported dictionaries start at **100**.
   Existing dictionaries keep their stored limits, including the old default of 10. The allowance is shared by all
   members of that dictionary. For example, raising it to 50 when 10 attempts have
   been made leaves 40 attempts available.
@@ -30,7 +30,7 @@ can change this shared setting; members can see usage when starting a descriptio
 
 The activity shows **Daily allowance used up**, with a short explanation. Owners
 and co-owners get **Add N more**, leading directly to the existing signed cost
-preview and confirmation. The proposal is at least 50, or 25 beyond the current
+preview and confirmation. The proposal is at least 100, or 25 beyond the current
 limit/usage, bounded by the server ceiling. It never automatically raises a limit,
 resets usage, starts an AI call, or retries a blocked submission. Members are told
 to ask an owner or try again later. Server/account ceilings are explained separately;
@@ -116,7 +116,7 @@ this update does not require a fresh bulk media archive.
 `COMMUNITY_DICTIONARY_CAPTURE_DAILY_LIMIT`), default **1000**. It limits each
 dictionary's effective allowance and each account's total across dictionaries in
 24 hours. Zero pauses new attempts. A stored allowance above a subsequently lowered
-ceiling is clamped. The application creation policy now supplies 50 explicitly. The historical model
+ceiling is clamped. The application creation policy now supplies 100 explicitly. The historical model
 and migration fallback stays 10 for legacy/deserialised data; no schema migration
 or bulk alteration of existing allowances is required. Check an existing
 operator override if the Settings form offers a smaller maximum than expected.

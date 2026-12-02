@@ -7,6 +7,13 @@ fallback languages such as Igbo. Unsupported languages leave these defaults
 off. Picture descriptions also require saved audio and a supported explanation
 language.
 
+New dictionaries start with **100 entry creation and practice attempts per rolling
+24 hours**, shared by their members. **Automatically illustrate new word pages**
+is selected by default as well. Automatic illustration also requires AI picture
+generation and a supported language, and uses the separate picture allowance.
+Owners can turn it off; existing dictionaries retain their saved choices and
+allowances.
+
 An owner can turn either option off. Editing the language later does not undo
 that explicit choice, and validation errors retain submitted values. Existing
 dictionaries' Settings are not reset. The creation page includes the support
