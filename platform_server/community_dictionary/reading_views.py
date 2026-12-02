@@ -107,9 +107,10 @@ def edit(request, pk, sequence_id=None):
     form = SequenceForm(request.POST if request.method == 'POST' else None,
         dictionary=dictionary, sequence=sequence)
     if request.method == 'POST':
-        if request.POST.get('action', 'save') not in {'save', 'dissolve'}:
+        action = request.POST.get('action', 'save')
+        if action not in {'save', 'dissolve'} or (action == 'dissolve' and not sequence):
             return fail(request, gettext('Choose a reading-order action.'))
-        if request.POST.get('action') == 'dissolve' and sequence:
+        if action == 'dissolve':
             revision = forms.IntegerField(min_value=0)
             try:
                 reading.dissolve_sequence(dictionary, request.user,

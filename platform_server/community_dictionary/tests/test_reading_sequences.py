@@ -270,6 +270,10 @@ class ReadingSequenceTests(TestCase):
         self.dictionary.refresh_from_db()
         self.assertEqual(self.client.post(self.url('reading-sequence-edit', sequence.pk), {
             'revision': self.dictionary.reading_revision, 'action': 'invalid', 'entries': [b.pk, a.pk]}).status_code, 400)
+        c, d = [self.sentence(s) for s in 'CD']
+        self.assertEqual(self.client.post(self.url('reading-sequence-new'), {
+            'revision': self.dictionary.reading_revision, 'action': 'dissolve', 'entries': [c.pk, d.pk]}).status_code, 400)
+        self.assertEqual(ReadingSequence.objects.count(), 1)
         self.assertEqual(self.order(sequence), [a.pk, b.pk])
 
     def test_dissolve_keeps_all_dictionary_content(self):
