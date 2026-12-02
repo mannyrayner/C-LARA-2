@@ -37,13 +37,13 @@ class AllowanceRecoveryTests(TestCase):
         self.owner.email = 'dictionary-owner@example.org'
         self.owner.save(update_fields=['email'])
 
-    def test_new_dictionary_has_fifty_and_settings_preserve_existing_limit(self):
+    def test_new_dictionary_has_one_hundred_and_settings_preserve_existing_limit(self):
         self.client.force_login(self.owner)
         data = {'name':'Practice dictionary', 'language':'Swedish', 'explanation_language':'English',
             'tts_enabled':'on', 'sentence_capture_enabled':'on'}
         created = self.client.post(reverse('community_dictionary:home'), data)
         self.assertEqual(created.status_code, 302)
-        self.assertEqual(Dictionary.objects.get(name='Practice dictionary').capture_daily_limit, 50)
+        self.assertEqual(Dictionary.objects.get(name='Practice dictionary').capture_daily_limit, 100)
         self.client.post(self.url('settings'), {**data, 'capture_daily_limit':500})
         self.d.refresh_from_db()
         self.assertEqual(self.d.capture_daily_limit, 10)
@@ -52,14 +52,14 @@ class AllowanceRecoveryTests(TestCase):
         self.exhaust(); self.client.force_login(self.owner)
         blocked = self.submit()
         self.assertContains(blocked, 'Daily allowance used up')
-        self.assertContains(blocked, 'Add 40 more')
+        self.assertContains(blocked, 'Add 90 more')
         values = blocked.wsgi_request.capture_allowance_offer
         preview = self.client.post(values['url'], {'action':'preview', 'daily_limit':values['proposed']})
         self.assertContains(preview, 'Review the daily cost')
         self.d.refresh_from_db(); self.assertEqual(self.d.capture_daily_limit, 10)
         self.assertEqual(self.confirm(preview.context['estimate'], approve='').status_code, 400)
         self.assertEqual(self.confirm(preview.context['estimate']).status_code, 302)
-        self.d.refresh_from_db(); self.assertEqual(self.d.capture_daily_limit, 50)
+        self.d.refresh_from_db(); self.assertEqual(self.d.capture_daily_limit, 100)
         self.assertEqual(PictureCapture.objects.count(), 10)
         self.assertFalse(Event.objects.filter(action=notices.ACTION).exists())
         self.ai.assert_not_called(); self.tts.assert_not_called()
@@ -102,7 +102,7 @@ class AllowanceRecoveryTests(TestCase):
         Membership.objects.filter(dictionary=self.d, user=self.user).update(role='co_owner')
         with patch.object(notices, 'enqueue') as enqueue, self.captureOnCommitCallbacks(execute=True):
             page = self.submit()
-        self.assertContains(page, 'Add 40 more')
+        self.assertContains(page, 'Add 90 more')
         enqueue.assert_not_called()
         self.assertFalse(Event.objects.filter(action=notices.ACTION).exists())
 
@@ -125,7 +125,7 @@ class AllowanceRecoveryTests(TestCase):
             'input_mode':'text', 'voice':'marin', 'ai_consent':'on'}, HTTP_ACCEPT='application/json')
         self.assertEqual(page.status_code, 409)
         self.assertEqual(page.json()['code'], 'allowance_exhausted')
-        self.assertEqual(page.json()['allowance']['proposed'], 50)
+        self.assertEqual(page.json()['allowance']['proposed'], 100)
         self.d.refresh_from_db(); self.assertEqual(self.d.capture_daily_limit, 10)
 
     def test_picture_practice_block_offers_recovery_and_notifies_without_processing(self):
