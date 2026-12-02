@@ -8841,3 +8841,203 @@ msgstr "Vyhľadateľnosť a verejné prezeranie môžu meniť iba vlastníci a s
 
 msgid "Owners and co-owners manage the dictionary's name, languages and AI options."
 msgstr "Názov, jazyky a možnosti umelej inteligencie slovníka spravujú vlastníci a spoluvlastníci."
+
+# Optional reading sequences
+
+msgid "Start reading"
+msgstr "Začať čítať"
+
+msgid "Go to start"
+msgstr "Prejsť na začiatok"
+
+msgid "Go to end"
+msgstr "Prejsť na koniec"
+
+msgid "Reading sequence navigation"
+msgstr "Navigácia v poradí čítania"
+
+#, python-format
+msgid "%(position)s of %(total)s"
+msgstr "%(position)s z %(total)s"
+
+#, python-format
+msgid "Available sentences: %(count)s"
+msgstr "Dostupné vety: %(count)s"
+
+msgid "Reading sequences"
+msgstr "Postupnosti čítania"
+
+msgid "Reading order"
+msgstr "Poradie čítania"
+
+msgid "Sequence label"
+msgstr "Názov postupnosti"
+
+msgid "New reading sequence"
+msgstr "Nová postupnosť čítania"
+
+msgid "Edit reading sequence"
+msgstr "Upraviť postupnosť čítania"
+
+msgid "Edit reading order and label"
+msgstr "Upraviť poradie a názov"
+
+msgid "Save reading sequence"
+msgstr "Uložiť postupnosť čítania"
+
+msgid "Save reading order"
+msgstr "Uložiť poradie čítania"
+
+msgid "Remove reading sequence"
+msgstr "Odstrániť postupnosť čítania"
+
+msgid "All reading sequences"
+msgstr "Všetky postupnosti čítania"
+
+msgid "Sentences in reading order"
+msgstr "Vety v poradí čítania"
+
+msgid "Find a sentence or category"
+msgstr "Nájsť vetu alebo kategóriu"
+
+msgid "Select shown sentences"
+msgstr "Vybrať zobrazené vety"
+
+msgid "Move up"
+msgstr "Posunúť nahor"
+
+msgid "Move down"
+msgstr "Posunúť nadol"
+
+msgid "Place this sentence"
+msgstr "Umiestniť túto vetu"
+
+msgid "After another sentence"
+msgstr "Za inú vetu"
+
+msgid "Before another sentence"
+msgstr "Pred inú vetu"
+
+msgid "Outside any reading sequence"
+msgstr "Mimo postupnosti čítania"
+
+msgid "Other sentence"
+msgstr "Iná veta"
+
+msgid "Back to sentence"
+msgstr "Späť na vetu"
+
+msgid "Back to sentences"
+msgstr "Späť na vety"
+
+msgid "Untitled sequence"
+msgstr "Postupnosť bez názvu"
+
+msgid ""
+"Arrange sentences into stories or other reading sequences. Categories and "
+"vocabulary stay independent of reading order."
+msgstr ""
+"Usporiadajte vety do príbehov alebo iných postupností čítania. Kategórie a "
+"slovná zásoba zostávajú nezávislé od poradia čítania."
+
+msgid ""
+"No reading sequences yet. Ordinary dictionary browsing works as before."
+msgstr ""
+"Zatiaľ nie sú žiadne postupnosti čítania. Bežné prehliadanie slovníka "
+"funguje ako doteraz."
+
+msgid "Start reading appears when at least two sentences are available."
+msgstr "Tlačidlo Začať čítať sa zobrazí, keď sú dostupné aspoň dve vety."
+
+msgid ""
+"Optional. Shown on each sentence and in Start reading. Without a label, the "
+"chooser shows the opening sentence."
+msgstr ""
+"Nepovinné. Zobrazí sa pri každej vete a vo voľbe Začať čítať. Bez názvu sa "
+"vo výbere zobrazí prvá veta."
+
+msgid ""
+"Select sentences in the order you want to read them. Use Move up and Move "
+"down to change their order. At least two available sentences are needed for "
+"Start reading."
+msgstr ""
+"Vyberte vety v poradí, v akom ich chcete čítať. Poradie zmeníte pomocou "
+"Posunúť nahor a Posunúť nadol. Na zobrazenie voľby Začať čítať sú potrebné "
+"aspoň dve dostupné vety."
+
+msgid ""
+"Unavailable sentences retain their saved places and return when their "
+"accepted text becomes available again."
+msgstr ""
+"Nedostupné vety si zachovajú uložené miesto a vrátia sa, keď bude ich "
+"schválený text znova dostupný."
+
+msgid ""
+"No unassigned accepted sentences are available. Use Reading order on a "
+"sentence page to move it from another sequence."
+msgstr ""
+"Nie sú dostupné žiadne nepriradené schválené vety. Na presun vety z inej "
+"postupnosti použite Poradie čítania na stránke vety."
+
+msgid ""
+"Removing a reading sequence leaves all its sentences, pictures, words and "
+"audio in the dictionary."
+msgstr ""
+"Odstránením postupnosti čítania zostanú všetky jej vety, obrázky, slová a "
+"zvukové nahrávky v slovníku."
+
+msgid ""
+"Placing this sentence before or after another joins their reading sequence. "
+"Existing neighbours reconnect when a sentence moves. Sequence labels stay "
+"with their stories."
+msgstr ""
+"Umiestnením tejto vety pred inú alebo za inú ju pripojíte k jej postupnosti "
+"čítania. Pri presune vety sa pôvodné susedné vety znova spoja. Názvy "
+"zostávajú pri svojich príbehoch."
+
+msgid "Reading order changed. Reload this page before saving."
+msgstr "Poradie čítania sa zmenilo. Pred uložením obnovte túto stránku."
+
+msgid "Choose each sentence once and include at least one sentence."
+msgstr "Každú vetu vyberte len raz a zahrňte aspoň jednu vetu."
+
+msgid "Choose available sentences from this dictionary."
+msgstr "Vyberte dostupné vety z tohto slovníka."
+
+msgid ""
+"A selected sentence is already in another sequence. Use its Reading order "
+"page to move it."
+msgstr ""
+"Vybraná veta už patrí do inej postupnosti. Na jej presun použite stránku "
+"Poradie čítania."
+
+msgid "Keep the sequence label within 160 characters."
+msgstr "Názov postupnosti môže mať najviac 160 znakov."
+
+msgid "Choose where to place this sentence."
+msgstr "Vyberte, kam chcete túto vetu umiestniť."
+
+msgid "Choose another sentence."
+msgstr "Vyberte inú vetu."
+
+msgid "Choose each sentence once."
+msgstr "Každú vetu vyberte len raz."
+
+msgid "Choose a reading-order action."
+msgstr "Vyberte akciu pre poradie čítania."
+
+msgid "Reload this page before saving."
+msgstr "Pred uložením obnovte túto stránku."
+
+msgid "Reading sequence removed. Its sentences are unchanged."
+msgstr "Postupnosť čítania bola odstránená. Jej vety zostali nezmenené."
+
+msgid ""
+"Reading order saved. Start reading appears when at least two sentences are "
+"available."
+msgstr ""
+"Poradie čítania bolo uložené. Voľba Začať čítať sa zobrazí, keď sú dostupné "
+"aspoň dve vety."
+
+msgid "Reading order saved."
+msgstr "Poradie čítania bolo uložené."

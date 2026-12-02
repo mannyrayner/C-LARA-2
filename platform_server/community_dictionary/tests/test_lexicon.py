@@ -259,7 +259,7 @@ class LexiconTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(self.url('export'))
         with zipfile.ZipFile(io.BytesIO(b''.join(response.streaming_content))) as archive:
-            self.assertEqual(json.loads(archive.read('manifest.json'))['version'], 3)
+            self.assertEqual(json.loads(archive.read('manifest.json'))['version'], 4)
             records = archive.read('records.json').decode()
             self.assertIn('community_dictionary.imagewordlink', records)
             self.assertEqual(len([p for p in archive.namelist() if p.startswith('media/')]), Contribution.objects.exclude(file_path='').count())

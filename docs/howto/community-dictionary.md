@@ -1,5 +1,10 @@
 # Community dictionary: setup and testing
 
+2 December: [optional reading sequences](community-reading-sequences.md) add
+labelled independent stories, Start reading, sentence navigation and editor
+ordering controls. Implementation and automated tests are separate from live
+acceptance; migration 0031 needs the [explicit schema preparation step](community-reading-sequences-deployment.md).
+
 Latest learner workflow: [Picture, confirm and finish](community-guided-pictures.md), with persistent personal modes and four generation levels (30 October 2026).
 
 30 October: [personal writing practice](community-writing-practice.md) adds private

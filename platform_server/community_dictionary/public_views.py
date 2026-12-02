@@ -93,8 +93,10 @@ def dictionary(request, pk):
     rows = [public.row(entry, item) for entry in page]
     # Empty obsolete-audio-only cards have no public learning content.
     rows = [row for row in rows if row['word'] or row['image'] or row['audio']]
+    from .reading import paths as reading_paths
     return render(request, 'community_dictionary/public_dictionary.html', context(
-        request, item, rows=rows, mode=mode, page=page, query=query, category=category, categories=categories))
+        request, item, rows=rows, mode=mode, page=page, query=query, category=category, categories=categories,
+        reading_starts=reading_paths(item, public=True)))
 
 
 @visitor_page
@@ -117,7 +119,9 @@ def entry(request, pk, entry_id, word_only=False):
         related = public.sentences(item).filter(Q(pk__in=related.values('pk')) |
             Q(selected_image__shared_from_id=row['image']['id'],
               selected_image__in=public.contributions(item).filter(kind='image'))).exclude(pk=record.pk)
+    from .reading import navigation as reading_navigation
     return render(request, 'community_dictionary/public_entry.html', context(request, item,
+        reading_navigation=reading_navigation(item, record, public=True),
         row=row, word_page=word_only, words=words,
         related_sentences=[public.row(e, item) for e in related],
         pictures=public.pictures_for(record, item) if word_only else row['images']))

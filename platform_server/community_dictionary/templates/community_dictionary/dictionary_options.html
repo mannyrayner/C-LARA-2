@@ -8,6 +8,7 @@
 <a href="{% url 'community_dictionary:evaluation-home' dictionary.pk %}">{% translate "Evaluate" %}</a>
 {% if owner %}<a href="{% url 'community_dictionary:tools' dictionary.pk %}">{% translate "Tools" %}</a>{% endif %}
 <a href="{% url 'community_dictionary:settings' dictionary.pk %}">{% translate "Settings" %}</a>
+{% if editor %}<a href="{% url 'community_dictionary:reading-sequences' dictionary.pk %}">{% translate 'Reading sequences' %}</a>{% endif %}
 </nav>
 {% include 'community_dictionary/dictionary_visibility.html' %}
 {% include 'community_dictionary/next_step.html' %}

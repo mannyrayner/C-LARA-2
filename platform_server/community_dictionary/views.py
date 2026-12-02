@@ -57,7 +57,7 @@ def context(request, dictionary=None, **extra):
         google_voice = settings.voice if settings else ''
     return {'google_audio_fallback':google_fallback_audio, 'google_word_voice':google_voice, 'dictionary': dictionary, 'editor': bool(dictionary and is_editor(request.user, dictionary)), 'owner': bool(dictionary and is_owner(request.user, dictionary)), 'primary_owner': bool(dictionary and dictionary.owner_id == request.user.pk), 'coordinator': bool(dictionary and is_coordinator(request.user, dictionary)), 'submission_id': uuid.uuid4(),
         'writing_mode': personal_mode == 'writing', 'guided_mode': personal_mode == 'guided',
-        'tools_page': page in {'tools', 'batch-descriptions', 'image-only-copy',
+        'tools_page': page in {'tools', 'reading-sequences', 'reading-sequence-new', 'reading-sequence-edit', 'reading-order', 'batch-descriptions', 'image-only-copy',
             'mwe-audio', 'mwe-audio-run', 'port-start', 'port-update',
             'port-vocabulary', 'port-run', 'port-review', 'forms-start', 'forms-run', 'homographs-start', 'homographs-run', 'audio-review', 'audio-review-run', 'google-word-audio', 'word-audio-compare'}, **extra}
 
@@ -223,10 +223,12 @@ def dictionary(request, pk):
     from .porting import pending_destination_run
     pending_port = pending_destination_run(request.user, item)
     from .workflow import suggestion
+    from .reading import paths as reading_paths
     from .port_views import no_store
     return no_store(render(request, 'community_dictionary/dictionary.html', context(request, item,
         content_first_browse=True, next_step=suggestion(request.user, item, details=True), pending_port=pending_port, participation=participation,
-        cards=cards, words=words, mode=mode, page=page, show=show, query=query, category=category, categories=categories)))
+        cards=cards, words=words, mode=mode, page=page, show=show, query=query, category=category, categories=categories,
+        reading_starts=reading_paths(item))))
 
 
 @login_required
@@ -340,6 +342,8 @@ def entry_detail(request, pk, entry_id):
         link_form.fields['word_entry'].queryset = link_form.fields['word_entry'].queryset.exclude(pk__in=sentence_ids)
     from .port_vocabulary import pending
     sentence_data['vocabulary_needs_refresh'] = entry.entry_type == 'sentence' and pending(entry)
+    from .reading import navigation as reading_navigation
+    sentence_data['reading_navigation'] = reading_navigation(dictionary, entry)
     if image and image.status == 'accepted':
         sentence_data['picture_sentences'] = Entry.objects.filter(dictionary=dictionary, entry_type='sentence', archived=False,
             selected_image__shared_from=image, selected_image__status='accepted').exclude(word='')
@@ -787,6 +791,9 @@ def export_dictionary(request, pk):
     from .lemma_images import current as current_lemma_picture
     sets += [[row for row in LemmaImage.objects.filter(entry__dictionary=dictionary,
         status__in=['ready', 'none', 'removed']).select_related('entry__dictionary') if current_lemma_picture(row)]]
+    from .models import ReadingSequence, ReadingSequenceItem
+    sets += [ReadingSequence.objects.filter(dictionary=dictionary),
+             ReadingSequenceItem.objects.filter(sequence__dictionary=dictionary, entry__dictionary=dictionary)]
     objects = [obj for queryset in sets for obj in queryset]
     media_items = list(Contribution.objects.filter(entry__dictionary=dictionary).exclude(status__in=['withdrawn', 'removed']).exclude(file_path=''))
     user_ids = {dictionary.owner_id}
@@ -801,7 +808,7 @@ def export_dictionary(request, pk):
     output = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
     try:
         with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr('manifest.json', json.dumps({'format': 'clara-community-dictionary', 'version': 3, 'dictionary_id': pk, 'origin': 'mixed' if any(isinstance(obj, Contribution) and obj.provenance for obj in objects) else 'human', 'users': users}, ensure_ascii=False, indent=2))
+            archive.writestr('manifest.json', json.dumps({'format': 'clara-community-dictionary', 'version': 4, 'dictionary_id': pk, 'origin': 'mixed' if any(isinstance(obj, Contribution) and obj.provenance for obj in objects) else 'human', 'users': users}, ensure_ascii=False, indent=2))
             records = json.loads(serializers.serialize('json', objects))
             exported_parts = {o.pk for o in objects if isinstance(o, Contribution)}
             exported_entries = {o.pk for o in objects if isinstance(o, Entry)}
@@ -827,7 +834,7 @@ def export_dictionary(request, pk):
             from .models import ContributionDependency
             links = list(ContributionDependency.objects.filter(derived_id__in=exported_parts).values('source_id','derived_id'))
             archive.writestr('provenance-links.json', json.dumps(links, indent=2))
-            archive.writestr('README.txt', 'Portable dictionary export. records.json contains Django-labelled records and original IDs; manifest.json maps contributor IDs to usernames. media/ paths match contribution file_path fields. Additional picture-to-word links are included as community_dictionary.imagewordlink records; original picture-to-word associations follow the picture contribution’s entry. Credentials and submission receipts are excluded. provenance-links.json retains IDs of additional sources used by derived contributions; external source records are not included. Cross-dictionary withdrawal links require the full server database. This is an interchange export, not a full server backup. Use database plus private-media backups for operational restoration.\n')
+            archive.writestr('README.txt', 'Portable dictionary export. records.json contains Django-labelled records and original IDs; manifest.json maps contributor IDs to usernames. media/ paths match contribution file_path fields. Reading labels and order are included as community_dictionary.readingsequence and community_dictionary.readingsequenceitem records. Additional picture-to-word links are included as community_dictionary.imagewordlink records; original picture-to-word associations follow the picture contribution’s entry. Credentials and submission receipts are excluded. provenance-links.json retains IDs of additional sources used by derived contributions; external source records are not included. Cross-dictionary withdrawal links require the full server database. This is an interchange export, not a full server backup. Use database plus private-media backups for operational restoration.\n')
             written = set()
             for item in media_items:
                 if item.file_path not in written:

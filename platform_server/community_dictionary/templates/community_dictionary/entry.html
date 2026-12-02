@@ -3,6 +3,7 @@
 <p class="eyebrow">{% if dictionary.personal %}{% translate "Private collection" %} · {% endif %}{{ dictionary.name }}{% if entry.category %} · {{ entry.category }}{% endif %}</p>
 <div class="page-heading"><h1 dir="{{ dictionary.text_direction }}">{{ entry.title }}</h1><span class="badge {% if not accepted %}pending{% endif %}">{% if accepted %}{% translate "Accepted material" %}{% else %}{% translate "Awaiting review" %}{% endif %}</span></div>
 {% include 'community_dictionary/entry_text_actions.html' %}
+{% include 'community_dictionary/reading_navigation.html' %}
 {% if automatic_publication %}<p class="badge">{% if language_check %}{% blocktranslate with username=language_check.checked_by.username %}Language checked by {{ username }}{% endblocktranslate %}{% else %}{% translate "AI-generated · published automatically without human review" %}{% endif %}</p>{% endif %}
 <div class="entry-layout">
   <section>
@@ -29,6 +30,7 @@
 </div>
 {% include 'community_dictionary/picture_words.html' %}
 {% include 'community_dictionary/sentence_links.html' %}
+{% include 'community_dictionary/reading_navigation.html' %}
 {% include 'community_dictionary/entry_attention.html' %}
 {% include 'community_dictionary/entry_requests.html' %}
 <details class="panel" id="entry-options"><summary>{% translate "Show more options" %}{% if pending %} <span class="badge pending">{% blocktranslate count count=pending %}{{ count }} awaiting review{% plural %}{{ count }} awaiting review{% endblocktranslate %}</span>{% endif %}</summary>

@@ -1,0 +1,11 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{% translate 'Reading order' %}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate 'Reading order' %}</h1>
+<p dir="auto">{{ entry.public_word }}</p>
+{% include 'community_dictionary/reading_navigation.html' %}
+<form method="post" class="panel">{% csrf_token %}{{ form.as_p }}<button type="submit">{% translate 'Save reading order' %}</button></form>
+<p class="help">{% translate 'Placing this sentence before or after another joins their reading sequence. Existing neighbours reconnect when a sentence moves. Sequence labels stay with their stories.' %}</p>
+{% if sequence %}<p><a href="{% url 'community_dictionary:reading-sequence-edit' dictionary.pk sequence.pk %}">{% translate 'Edit reading order and label' %}</a></p>{% endif %}
+<p><a href="{% url 'community_dictionary:reading-sequences' dictionary.pk %}">{% translate 'All reading sequences' %}</a> · <a href="{% url 'community_dictionary:entry' dictionary.pk entry.pk %}">{% translate 'Back to sentence' %}</a></p>
+{% endblock %}

@@ -2,6 +2,7 @@
 {% block title %}{{ row.title }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ dictionary.name }} · {{ dictionary.language|community_language_name }} · {% translate "Public view" %}</p><h1 dir="{{ dictionary.text_direction }}">{{ row.title }}</h1>
+{% include 'community_dictionary/reading_navigation.html' %}
 {% if row.automatic_unreviewed %}<p class="help">{% translate "AI-generated · published automatically without human review" %}</p>{% endif %}
 <div class="entry-layout">
 <div>{% if row.image and not word_page %}<img class="entry-image" src="{% url 'community_dictionary:public-media' dictionary.pk row.image.id %}" alt="{{ row.title }}">{% if row.image.generated %}<p class="help">{% translate "AI-generated picture" %}</p>{% endif %}{% endif %}</div>
@@ -13,4 +14,5 @@
 {% if words %}<section class="panel picture-words"><h2>{% translate "Words for this picture" %}</h2>{% for row in words %}{% include 'community_dictionary/public_word_row.html' %}{% endfor %}</section>{% endif %}
 {% if related_sentences %}<section class="panel"><h2>{% if word_page %}{% translate "Sentences using this word" %}{% else %}{% translate "Sentences for this picture" %}{% endif %}</h2>{% for sentence in related_sentences %}<p><a href="{% url 'community_dictionary:public-entry' dictionary.pk sentence.id %}" dir="{{ dictionary.text_direction }}">{{ sentence.word }}</a></p>{% endfor %}</section>{% endif %}
 {% if word_page or pictures|length > 1 %}<section><h2>{% if word_page %}{% translate "Pictures for this word" %}{% else %}{% translate "Pictures" %}{% endif %}</h2><div class="entry-grid">{% for picture in pictures %}<a class="entry-card" href="{% url 'community_dictionary:public-entry' dictionary.pk picture.entry_id %}?picture={{ picture.id }}"><div class="card-image"><img loading="lazy" src="{% url 'community_dictionary:public-media' dictionary.pk picture.id %}" alt="{% blocktranslate with title=row.title %}Picture for {{ title }}{% endblocktranslate %}"></div><div class="card-copy">{% translate "Open picture →" %}{% if picture.generated %}<span class="badge">{% translate "AI-generated picture" %}</span>{% endif %}</div></a>{% empty %}<p>{% translate "No accepted pictures are associated with this word yet." %}</p>{% endfor %}</div></section>{% endif %}
+{% include 'community_dictionary/reading_navigation.html' %}
 {% endblock %}

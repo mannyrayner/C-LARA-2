@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if reading_starts %}
+<div class="reading-start">
+{% if reading_starts|length == 1 %}
+<a class="button" href="{{ reading_starts.0.start_url }}">{% translate "Start reading" %}</a>
+{% else %}
+<details class="panel"><summary>{% translate "Start reading" %}</summary>
+<ul class="reading-choices">{% for sequence in reading_starts %}<li><a href="{{ sequence.start_url }}" dir="auto">{{ sequence.title }}</a></li>{% endfor %}</ul>
+</details>
+{% endif %}
+</div>
+{% endif %}
