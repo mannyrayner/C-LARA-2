@@ -5,3 +5,4 @@
 <a class="button secondary" href="{% url 'community_dictionary:refresh-start' dictionary.pk entry.pk %}">{% translate "Update words and audio" %}</a>
 {% endif %}
 </div>
+{% if editor and entry.entry_type == 'sentence' and entry.word %}<p><a href="{% url 'community_dictionary:reading-order' dictionary.pk entry.pk %}">{% translate 'Reading order' %}</a></p>{% endif %}

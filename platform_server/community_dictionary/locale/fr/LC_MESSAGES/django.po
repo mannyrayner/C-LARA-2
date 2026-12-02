@@ -8964,3 +8964,207 @@ msgstr "Seuls les propriétaires et copropriétaires peuvent modifier la présen
 
 msgid "Owners and co-owners manage the dictionary's name, languages and AI options."
 msgstr "Les propriétaires et copropriétaires gèrent le nom, les langues et les options d’IA du dictionnaire."
+
+# Optional reading sequences
+
+msgid "Start reading"
+msgstr "Commencer la lecture"
+
+msgid "Go to start"
+msgstr "Aller au début"
+
+msgid "Go to end"
+msgstr "Aller à la fin"
+
+msgid "Reading sequence navigation"
+msgstr "Navigation dans la séquence de lecture"
+
+#, python-format
+msgid "%(position)s of %(total)s"
+msgstr "%(position)s sur %(total)s"
+
+#, python-format
+msgid "Available sentences: %(count)s"
+msgstr "Phrases disponibles : %(count)s"
+
+msgid "Reading sequences"
+msgstr "Séquences de lecture"
+
+msgid "Reading order"
+msgstr "Ordre de lecture"
+
+msgid "Sequence label"
+msgstr "Titre de la séquence"
+
+msgid "New reading sequence"
+msgstr "Nouvelle séquence de lecture"
+
+msgid "Edit reading sequence"
+msgstr "Modifier la séquence de lecture"
+
+msgid "Edit reading order and label"
+msgstr "Modifier l’ordre et le titre"
+
+msgid "Save reading sequence"
+msgstr "Enregistrer la séquence de lecture"
+
+msgid "Save reading order"
+msgstr "Enregistrer l’ordre de lecture"
+
+msgid "Remove reading sequence"
+msgstr "Supprimer la séquence de lecture"
+
+msgid "All reading sequences"
+msgstr "Toutes les séquences de lecture"
+
+msgid "Sentences in reading order"
+msgstr "Phrases dans l’ordre de lecture"
+
+msgid "Find a sentence or category"
+msgstr "Rechercher une phrase ou une catégorie"
+
+msgid "Select shown sentences"
+msgstr "Sélectionner les phrases affichées"
+
+msgid "Move up"
+msgstr "Monter"
+
+msgid "Move down"
+msgstr "Descendre"
+
+msgid "Place this sentence"
+msgstr "Placer cette phrase"
+
+msgid "After another sentence"
+msgstr "Après une autre phrase"
+
+msgid "Before another sentence"
+msgstr "Avant une autre phrase"
+
+msgid "Outside any reading sequence"
+msgstr "En dehors des séquences de lecture"
+
+msgid "Other sentence"
+msgstr "Autre phrase"
+
+msgid "Back to sentence"
+msgstr "Retour à la phrase"
+
+msgid "Back to sentences"
+msgstr "Retour aux phrases"
+
+msgid "Untitled sequence"
+msgstr "Séquence sans titre"
+
+msgid ""
+"Arrange sentences into stories or other reading sequences. Categories and "
+"vocabulary stay independent of reading order."
+msgstr ""
+"Organisez les phrases en récits ou en autres séquences de lecture. Les "
+"catégories et le vocabulaire restent indépendants de l’ordre de lecture."
+
+msgid ""
+"No reading sequences yet. Ordinary dictionary browsing works as before."
+msgstr ""
+"Aucune séquence de lecture pour le moment. La consultation habituelle du "
+"dictionnaire reste disponible."
+
+msgid "Start reading appears when at least two sentences are available."
+msgstr ""
+"Le bouton Commencer la lecture apparaît lorsqu’au moins deux phrases sont "
+"disponibles."
+
+msgid ""
+"Optional. Shown on each sentence and in Start reading. Without a label, the "
+"chooser shows the opening sentence."
+msgstr ""
+"Facultatif. Affiché sur chaque phrase et dans Commencer la lecture. Sans "
+"titre, le choix affiche la première phrase."
+
+msgid ""
+"Select sentences in the order you want to read them. Use Move up and Move "
+"down to change their order. At least two available sentences are needed for "
+"Start reading."
+msgstr ""
+"Sélectionnez les phrases dans l’ordre de lecture souhaité. Utilisez Monter "
+"et Descendre pour modifier cet ordre. Il faut au moins deux phrases "
+"disponibles pour Commencer la lecture."
+
+msgid ""
+"Unavailable sentences retain their saved places and return when their "
+"accepted text becomes available again."
+msgstr ""
+"Les phrases indisponibles conservent leur place et réapparaissent lorsque "
+"leur texte accepté redevient disponible."
+
+msgid ""
+"No unassigned accepted sentences are available. Use Reading order on a "
+"sentence page to move it from another sequence."
+msgstr ""
+"Aucune phrase acceptée sans séquence n’est disponible. Utilisez Ordre de "
+"lecture sur la page d’une phrase pour la déplacer depuis une autre séquence."
+
+msgid ""
+"Removing a reading sequence leaves all its sentences, pictures, words and "
+"audio in the dictionary."
+msgstr ""
+"Supprimer une séquence de lecture laisse toutes ses phrases, images, entrées"
+" lexicales et fichiers audio dans le dictionnaire."
+
+msgid ""
+"Placing this sentence before or after another joins their reading sequence. "
+"Existing neighbours reconnect when a sentence moves. Sequence labels stay "
+"with their stories."
+msgstr ""
+"Placer cette phrase avant ou après une autre la rattache à sa séquence de "
+"lecture. Lorsqu’une phrase est déplacée, ses anciennes voisines sont reliées"
+" entre elles. Les titres restent attachés aux récits."
+
+msgid "Reading order changed. Reload this page before saving."
+msgstr ""
+"L’ordre de lecture a changé. Rechargez cette page avant d’enregistrer."
+
+msgid "Choose each sentence once and include at least one sentence."
+msgstr ""
+"Sélectionnez chaque phrase une seule fois et choisissez au moins une phrase."
+
+msgid "Choose available sentences from this dictionary."
+msgstr "Choisissez des phrases disponibles dans ce dictionnaire."
+
+msgid ""
+"A selected sentence is already in another sequence. Use its Reading order "
+"page to move it."
+msgstr ""
+"Une phrase sélectionnée appartient déjà à une autre séquence. Utilisez sa "
+"page Ordre de lecture pour la déplacer."
+
+msgid "Keep the sequence label within 160 characters."
+msgstr "Limitez le titre de la séquence à 160 caractères."
+
+msgid "Choose where to place this sentence."
+msgstr "Choisissez où placer cette phrase."
+
+msgid "Choose another sentence."
+msgstr "Choisissez une autre phrase."
+
+msgid "Choose each sentence once."
+msgstr "Sélectionnez chaque phrase une seule fois."
+
+msgid "Choose a reading-order action."
+msgstr "Choisissez une action pour l’ordre de lecture."
+
+msgid "Reload this page before saving."
+msgstr "Rechargez cette page avant d’enregistrer."
+
+msgid "Reading sequence removed. Its sentences are unchanged."
+msgstr "Séquence de lecture supprimée. Ses phrases sont inchangées."
+
+msgid ""
+"Reading order saved. Start reading appears when at least two sentences are "
+"available."
+msgstr ""
+"Ordre de lecture enregistré. Commencer la lecture apparaît lorsqu’au moins "
+"deux phrases sont disponibles."
+
+msgid "Reading order saved."
+msgstr "Ordre de lecture enregistré."

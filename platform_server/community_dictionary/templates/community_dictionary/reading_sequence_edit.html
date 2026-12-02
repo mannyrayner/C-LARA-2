@@ -1,0 +1,27 @@
+{% extends 'community_dictionary/base.html' %}{% load static i18n %}
+{% block title %}{% translate 'Edit reading sequence' %}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p><h1>{% if sequence %}{% translate 'Edit reading sequence' %}{% else %}{% translate 'New reading sequence' %}{% endif %}</h1>
+<form method="post" class="panel reading-order-form">
+{% csrf_token %}{{ form.revision }}{{ form.non_field_errors }}
+<p>{{ form.label.label_tag }} {{ form.label }}<span class="help">{{ form.label.help_text }}</span>{{ form.label.errors }}</p>
+<fieldset><legend>{% translate 'Sentences in reading order' %}</legend>
+<p class="help">{% translate 'Select sentences in the order you want to read them. Use Move up and Move down to change their order. At least two available sentences are needed for Start reading.' %}</p>
+{% if unavailable_count %}<p class="help">{% translate 'Unavailable sentences retain their saved places and return when their accepted text becomes available again.' %}</p>{% endif %}
+{{ form.entries.errors }}
+<div class="reading-order-enhancement" hidden>
+<label for="reading-filter">{% translate 'Find a sentence or category' %}</label><input id="reading-filter" type="search" data-reading-filter>
+<p class="actions"><button type="button" class="secondary" data-reading-select>{% translate 'Select shown sentences' %}</button><button type="button" class="secondary" data-reading-clear>{% translate 'Clear selection' %}</button></p>
+</div>
+<ol class="reading-order-list" data-reading-list>
+{% for choice in sentence_choices %}<li class="reading-order-item">
+<label><input type="checkbox" name="entries" value="{{ choice.id }}" {% if choice.checked %}checked{% endif %}><span><span class="badge" data-reading-position></span>{% if choice.category %}<span class="eyebrow" dir="auto">{{ choice.category }}</span>{% endif %}<span dir="auto">{{ choice.word }}</span></span></label>
+<div class="reading-order-enhancement reading-move" hidden><button class="secondary" type="button" data-reading-move="up">{% translate 'Move up' %}</button><button class="secondary" type="button" data-reading-move="down">{% translate 'Move down' %}</button></div>
+</li>{% empty %}<li>{% translate 'No unassigned accepted sentences are available. Use Reading order on a sentence page to move it from another sequence.' %}</li>{% endfor %}
+</ol></fieldset>
+<button type="submit">{% translate 'Save reading sequence' %}</button>
+</form>
+{% if sequence %}<form method="post" class="panel">{% csrf_token %}<input type="hidden" name="revision" value="{{ form.revision.value }}"><input type="hidden" name="action" value="dissolve"><p>{% translate 'Removing a reading sequence leaves all its sentences, pictures, words and audio in the dictionary.' %}</p><button type="submit" class="secondary">{% translate 'Remove reading sequence' %}</button></form>{% endif %}
+<p><a href="{% url 'community_dictionary:reading-sequences' dictionary.pk %}">{% translate 'All reading sequences' %}</a></p>
+<script src="{% static 'community_dictionary/reading_order.js' %}?v=1" defer></script>
+{% endblock %}

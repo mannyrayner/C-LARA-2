@@ -40,6 +40,7 @@ class Dictionary(models.Model):
     collection_source = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='personal_collections')
     membership_policy = models.CharField(max_length=16, default='owner', choices=[('owner', 'Owner manages membership'), ('coordinators', 'Two coordinators approve changes')])
     membership_revision = models.PositiveIntegerField(default=0)
+    reading_revision = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ['name', 'pk']
@@ -296,6 +297,33 @@ class Entry(models.Model):
             return self.word
         proposal = next((c for c in self.contributions.all() if c.kind == 'text' and c.status == 'pending' and c.word), None)
         return proposal.word if proposal else f'Entry {self.pk}'
+
+
+class ReadingSequence(models.Model):
+    """An optional reading path, independent of dictionary categories."""
+    dictionary = models.ForeignKey(Dictionary, on_delete=models.CASCADE, related_name='reading_sequences')
+    label = models.CharField(max_length=160, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['created_at', 'pk']
+
+
+class ReadingSequenceItem(models.Model):
+    sequence = models.ForeignKey(ReadingSequence, on_delete=models.CASCADE, related_name='items')
+    entry = models.OneToOneField(Entry, on_delete=models.CASCADE, related_name='reading_item')
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['position', 'pk']
+        constraints = [models.UniqueConstraint(fields=['sequence', 'position'], name='cd_reading_position')]
+
+    def clean(self):
+        super().clean()
+        if self.entry_id and self.sequence_id and (
+                self.entry.dictionary_id != self.sequence.dictionary_id or self.entry.entry_type != 'sentence'):
+            raise ValidationError(gettext('Reading sequences contain sentences from the same dictionary.'))
 
 
 class Request(models.Model):

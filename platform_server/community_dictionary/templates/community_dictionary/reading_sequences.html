@@ -1,0 +1,13 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{% translate 'Reading sequences' %}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate 'Reading sequences' %}</h1>
+<p>{% translate 'Arrange sentences into stories or other reading sequences. Categories and vocabulary stay independent of reading order.' %}</p>
+<p><a class="button" href="{% url 'community_dictionary:reading-sequence-new' dictionary.pk %}">{% translate 'New reading sequence' %}</a></p>
+<div class="reading-sequence-list">{% for sequence in sequences %}<section class="panel">
+<h2 dir="auto">{{ sequence.title }}</h2><p>{% blocktranslate with count=sequence.count %}Available sentences: {{ count }}{% endblocktranslate %}</p>
+{% if sequence.count < 2 %}<p class="help">{% translate 'Start reading appears when at least two sentences are available.' %}</p>{% endif %}
+<a class="button secondary" href="{% url 'community_dictionary:reading-sequence-edit' dictionary.pk sequence.id %}">{% translate 'Edit reading order and label' %}</a>
+</section>{% empty %}<p class="empty">{% translate 'No reading sequences yet. Ordinary dictionary browsing works as before.' %}</p>{% endfor %}</div>
+<p><a href="{% url 'community_dictionary:dictionary' dictionary.pk %}?view=sentences">{% translate 'Back to sentences' %}</a></p>
+{% endblock %}

@@ -1,0 +1,303 @@
+"""Story navigation, editor operations, visibility boundaries and preservation."""
+import io
+import json
+import zipfile
+
+from django.core.exceptions import ValidationError
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from community_dictionary import reading
+from community_dictionary.models import Contribution, Dictionary, Entry, Membership, ReadingSequence, ReadingSequenceItem
+from community_dictionary.services import Conflict, accept
+from . import test_workflow as workflow
+
+
+class ReadingSequenceTests(TestCase):
+    def setUp(self):
+        workflow.WorkflowTests.setUp(self)
+        self.client.force_login(self.owner)
+        self.dictionary.public_browsing_enabled = True
+        self.dictionary.save(update_fields=['public_browsing_enabled'])
+        self.visitor = Client()
+
+    def test_reader_controls_localise_without_changing_sequence_label_or_text(self):
+        first, second = self.sentence('Nel mezzo del cammin'), self.sentence('Mi ritrovai')
+        self.sequence([first, second], label='Inferno · Canto I')
+        for language, start, end, position in [
+                ('fr', 'Commencer la lecture', 'Aller à la fin', '1 sur 2'),
+                ('sk', 'Začať čítať', 'Prejsť na koniec', '1 z 2')]:
+            with self.subTest(language=language):
+                self.client.cookies['community_ui_language'] = language
+                self.assertContains(self.client.get(self.url('dictionary')), start)
+                page = self.client.get(self.url('entry', first.pk))
+                for value in [end, position, first.word, 'Inferno · Canto I']:
+                    self.assertContains(page, value)
+        first.refresh_from_db()
+        self.assertEqual(first.word, 'Nel mezzo del cammin')
+
+    def url(self, name, *args, dictionary=None):
+        return reverse('community_dictionary:' + name, args=[(dictionary or self.dictionary).pk, *args])
+
+    def sentence(self, text, *, dictionary=None, kind='sentence', author=None):
+        entry = Entry.objects.create(dictionary=dictionary or self.dictionary,
+            created_by=author or self.owner, entry_type=kind)
+        part = Contribution.objects.create(entry=entry, author=author or self.owner,
+            kind='text', text_field='word', word=text)
+        accept(part, self.owner)
+        entry.refresh_from_db()
+        return entry
+
+    def sequence(self, entries, label='', existing=None):
+        self.dictionary.refresh_from_db()
+        return reading.save_sequence(self.dictionary, self.owner,
+            self.dictionary.reading_revision, label, entries, existing.pk if existing else None)
+
+    def move(self, entry, placement, relative=None):
+        self.dictionary.refresh_from_db()
+        return reading.move_sentence(self.dictionary, self.owner,
+            self.dictionary.reading_revision, entry, placement, relative)
+
+    def order(self, sequence):
+        return list(sequence.items.values_list('entry_id', flat=True))
+
+    def test_no_order_and_isolated_sentence_do_not_offer_start(self):
+        a = self.sentence('An ordinary sentence')
+        self.assertEqual(reading.paths(self.dictionary), [])
+        for client, route in [(self.client, 'dictionary'), (self.visitor, 'public-dictionary')]:
+            self.assertNotContains(client.get(self.url(route)), 'Start reading')
+        self.sequence([a], 'A one-sentence draft')
+        self.assertEqual(reading.paths(self.dictionary), [])
+        self.assertIsNone(reading.navigation(self.dictionary, a))
+        self.assertNotContains(self.visitor.get(self.url('public-dictionary')), 'A one-sentence draft')
+
+    def test_dante_chain_has_23_sentences_and_boundaries(self):
+        entries = [self.sentence(f'Canto passage {i}') for i in range(23)]
+        self.sequence(entries, 'Inferno')
+        paths = reading.paths(self.dictionary)
+        self.assertEqual(len(paths), 1)
+        self.assertEqual(paths[0]['start_url'], self.url('entry', entries[0].pk))
+        middle = reading.navigation(self.dictionary, entries[11])
+        self.assertEqual((middle['label'], middle['position'], middle['total']), ('Inferno', 12, 23))
+        self.assertEqual(middle['previous'], self.url('entry', entries[10].pk))
+        self.assertEqual(middle['next'], self.url('entry', entries[12].pk))
+        self.assertEqual(middle['first'], self.url('entry', entries[0].pk))
+        self.assertEqual(middle['last'], self.url('entry', entries[-1].pk))
+        first, last = [reading.navigation(self.dictionary, e) for e in [entries[0], entries[-1]]]
+        self.assertIsNone(first['first']); self.assertIsNone(first['previous'])
+        self.assertIsNone(last['last']); self.assertIsNone(last['next'])
+        response = self.client.get(self.url('entry', entries[0].pk))
+        self.assertContains(response, 'Inferno')
+        self.assertContains(response, '1 of 23')
+        self.assertContains(response, 'disabled', count=4)
+        public = self.visitor.get(self.url('public-entry', entries[11].pk))
+        self.assertEqual(public.context['reading_navigation']['next'], self.url('public-entry', entries[12].pk))
+        self.assertContains(public, '12 of 23')
+
+    def test_six_verne_stories_have_independent_labelled_starts(self):
+        stories = []
+        for n in range(6):
+            story = [self.sentence(f'Novel {n}, sentence {i}') for i in range(3)]
+            self.sequence(story, f'Novel title {n}')
+            stories.append(story)
+        isolated = self.sentence('Unassigned sentence')
+        self.assertIsNone(reading.navigation(self.dictionary, isolated))
+        response = self.visitor.get(self.url('public-dictionary'))
+        self.assertEqual(len(response.context['reading_starts']), 6)
+        for n, story in enumerate(stories):
+            self.assertContains(response, f'Novel title {n}')
+            self.assertEqual(reading.navigation(self.dictionary, story[0])['previous'], None)
+            self.assertEqual(reading.navigation(self.dictionary, story[-1])['next'], None)
+        with self.assertNumQueries(2):
+            self.assertEqual(len(reading.paths(self.dictionary)), 6)
+
+    def test_unlabelled_sequence_uses_current_opening_sentence(self):
+        a, b = [self.sentence(s) for s in ['Opening', 'Second']]
+        sequence = self.sequence([a, b])
+        self.assertEqual(reading.paths(self.dictionary)[0]['title'], 'Opening')
+        self.move(b, 'before', a)
+        self.assertEqual(reading.paths(self.dictionary)[0]['title'], 'Second')
+        self.assertEqual(self.order(sequence), [b.pk, a.pk])
+
+    def test_inserting_new_opening_preserves_label_and_content(self):
+        a, b, c = [self.sentence(s) for s in ['A', 'B', 'New opening']]
+        sequence = self.sequence([a, b], 'The novel')
+        before = list(Entry.objects.values('pk', 'word', 'meaning', 'text_version', 'current_text_id'))
+        parts = Contribution.objects.count()
+        self.move(c, 'before', a)
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.label, 'The novel')
+        self.assertEqual(self.order(sequence), [c.pk, a.pk, b.pk])
+        self.assertEqual(before, list(Entry.objects.values('pk', 'word', 'meaning', 'text_version', 'current_text_id')))
+        self.assertEqual(Contribution.objects.count(), parts)
+
+    def test_move_between_stories_reconnects_source_without_moving_labels(self):
+        a, b, c, d, e = [self.sentence(s) for s in 'ABCDE']
+        first = self.sequence([a, b, c], 'First novel')
+        second = self.sequence([d, e], 'Second novel')
+        self.move(b, 'after', d)
+        self.assertEqual(self.order(first), [a.pk, c.pk])
+        self.assertEqual(self.order(second), [d.pk, b.pk, e.pk])
+        self.assertEqual(reading.navigation(self.dictionary, b)['label'], 'Second novel')
+        self.move(a, 'remove')
+        self.assertEqual(self.order(first), [c.pk])
+        self.assertIsNone(reading.navigation(self.dictionary, c))
+        self.assertEqual(len(reading.paths(self.dictionary)), 1)
+
+    def test_move_between_two_unassigned_sentences_creates_sequence(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        sequence = self.move(b, 'after', a)
+        self.assertEqual(self.order(sequence), [a.pk, b.pk])
+
+    def test_bulk_form_preserves_submitted_order_and_escapes_label(self):
+        a, b, c = [self.sentence(s) for s in 'ABC']
+        response = self.client.post(self.url('reading-sequence-new'), {
+            'revision': 0, 'label': '<script>unsafe</script>', 'entries': [str(c.pk), str(a.pk), str(b.pk)]})
+        self.assertEqual(response.status_code, 302)
+        sequence = ReadingSequence.objects.get()
+        self.assertEqual(self.order(sequence), [c.pk, a.pk, b.pk])
+        response = self.visitor.get(self.url('public-entry', a.pk))
+        self.assertContains(response, '&lt;script&gt;unsafe&lt;/script&gt;')
+        self.assertNotContains(response, '<script>unsafe</script>')
+        self.assertContains(self.client.get(self.url('reading-sequence-edit', sequence.pk)), 'Move up')
+
+    def test_duplicate_foreign_word_and_already_assigned_choices_are_rejected(self):
+        a, b, c = [self.sentence(s) for s in 'ABC']
+        other = Dictionary.objects.create(owner=self.owner, name='Other', language='Swedish')
+        foreign = self.sentence('Foreign sentence', dictionary=other)
+        word = self.sentence('Word page', kind='word')
+        for ids in [[a.pk, a.pk], [a.pk, foreign.pk], [a.pk, word.pk]]:
+            self.assertEqual(self.client.post(self.url('reading-sequence-new'), {'revision': 0, 'entries': ids}).status_code, 400)
+        self.assertFalse(ReadingSequence.objects.exists())
+        self.sequence([a, b])
+        self.dictionary.refresh_from_db()
+        response = self.client.post(self.url('reading-sequence-new'), {
+            'revision': self.dictionary.reading_revision, 'entries': [b.pk, c.pk]})
+        self.assertEqual(response.status_code, 400)
+        with self.assertRaises(Conflict):
+            self.sequence([b, c])
+
+    def test_stale_form_cannot_overwrite_a_new_label_or_move(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        sequence = self.sequence([a, b], 'Original')
+        response = self.client.get(self.url('reading-sequence-edit', sequence.pk))
+        old_revision = response.context['form'].initial['revision']
+        self.sequence([b, a], 'Updated', sequence)
+        response = self.client.post(self.url('reading-sequence-edit', sequence.pk), {
+            'revision': old_revision, 'entries': [a.pk, b.pk], 'label': 'Stale'})
+        self.assertEqual(response.status_code, 409)
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.label, 'Updated')
+        self.assertEqual(self.order(sequence), [b.pk, a.pk])
+
+    def test_editor_coowner_and_owner_can_manage_but_members_cannot(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        for role in ['editor', 'co_owner']:
+            Membership.objects.filter(dictionary=self.dictionary, user=self.member).update(role=role)
+            client = Client(); client.force_login(self.member)
+            self.assertEqual(client.get(self.url('reading-sequences')).status_code, 200)
+        Membership.objects.filter(dictionary=self.dictionary, user=self.member).update(role='member')
+        member = Client(); member.force_login(self.member)
+        for name, args in [('reading-sequences', []), ('reading-sequence-new', []), ('reading-order', [a.pk])]:
+            self.assertEqual(member.get(self.url(name, *args)).status_code, 404)
+            self.assertEqual(member.post(self.url(name, *args), {'revision': 0, 'entries': [a.pk, b.pk]}).status_code,
+                405 if name == 'reading-sequences' else 404)
+        self.assertEqual(self.visitor.post(self.url('reading-sequence-new'), {}).status_code, 302)
+
+    def test_csrf_required_and_permission_rechecked_after_form_load(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        csrf = Client(enforce_csrf_checks=True); csrf.force_login(self.owner)
+        self.assertEqual(csrf.post(self.url('reading-sequence-new'), {'revision': 0, 'entries': [a.pk, b.pk]}).status_code, 403)
+        Membership.objects.filter(dictionary=self.dictionary, user=self.member).update(role='editor')
+        editor = Client(); editor.force_login(self.member)
+        self.assertEqual(editor.get(self.url('reading-sequence-new')).status_code, 200)
+        Membership.objects.filter(dictionary=self.dictionary, user=self.member).update(status='inactive')
+        self.assertEqual(editor.post(self.url('reading-sequence-new'), {'revision': 0, 'entries': [a.pk, b.pk]}).status_code, 404)
+        self.assertFalse(ReadingSequence.objects.exists())
+
+    def test_word_page_and_foreign_sequence_id_are_not_editable_here(self):
+        a = self.sentence('A')
+        word = self.sentence('Vocabulary', kind='word')
+        self.assertIsNone(reading.navigation(self.dictionary, word))
+        self.assertEqual(self.client.get(self.url('reading-order', word.pk)).status_code, 404)
+        other = Dictionary.objects.create(owner=self.owner, name='Other', language='Swedish')
+        foreign = ReadingSequence.objects.create(dictionary=other, created_by=self.owner)
+        self.assertEqual(self.client.get(self.url('reading-sequence-edit', foreign.pk)).status_code, 404)
+        self.assertEqual(self.client.post(self.url('reading-order', a.pk), {
+            'revision': 0, 'placement': 'after', 'relative_to': word.pk}).status_code, 400)
+
+    def test_withdrawn_or_archived_members_are_skipped_without_text_or_count_leak(self):
+        a, secret, c = [self.sentence(s) for s in ['A', 'WITHDRAWN SECRET', 'C']]
+        self.sequence([a, secret, c], 'Story')
+        Contribution.objects.filter(pk=secret.current_text_id).update(status='withdrawn')
+        nav = reading.navigation(self.dictionary, a, public=True)
+        self.assertEqual((nav['next'], nav['total']), (self.url('public-entry', c.pk), 2))
+        response = self.visitor.get(self.url('public-entry', a.pk))
+        self.assertNotContains(response, 'WITHDRAWN SECRET')
+        self.assertContains(response, '1 of 2')
+        self.assertEqual(self.visitor.get(self.url('public-entry', secret.pk)).status_code, 404)
+        c.archived = True; c.save(update_fields=['archived'])
+        self.assertEqual(reading.paths(self.dictionary, public=True), [])
+        self.assertNotContains(self.visitor.get(self.url('public-dictionary')), 'Start reading')
+
+    def test_reordering_preserves_unavailable_members_and_their_slots(self):
+        a, hidden, c = [self.sentence(s) for s in 'ABC']
+        sequence = self.sequence([a, hidden, c], 'Story')
+        hidden.archived = True; hidden.save(update_fields=['archived'])
+        self.sequence([c, a], 'Story renamed', sequence)
+        self.assertEqual(self.order(sequence), [c.pk, hidden.pk, a.pk])
+        hidden.archived = False; hidden.save(update_fields=['archived'])
+        self.assertEqual([e['id'] for e in reading.paths(self.dictionary)[0]['entries']], [c.pk, hidden.pk, a.pk])
+
+    def test_malformed_cross_dictionary_members_never_reach_readers(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        sequence = self.sequence([a, b], 'Story')
+        other = Dictionary.objects.create(owner=self.owner, name='Other', language='Swedish')
+        foreign = self.sentence('PRIVATE OTHER DICTIONARY', dictionary=other)
+        item = ReadingSequenceItem(sequence=sequence, entry=foreign, position=2)
+        with self.assertRaises(ValidationError):
+            item.full_clean()
+        item.save()  # Simulate malformed imported data, bypassing normal services.
+        response = self.visitor.get(self.url('public-entry', a.pk))
+        self.assertNotContains(response, foreign.word)
+        self.assertEqual(response.context['reading_navigation']['total'], 2)
+
+    def test_self_move_and_invalid_actions_do_not_change_order(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        sequence = self.sequence([a, b])
+        with self.assertRaises(Conflict):
+            self.move(a, 'after', a)
+        self.dictionary.refresh_from_db()
+        self.assertEqual(self.client.post(self.url('reading-sequence-edit', sequence.pk), {
+            'revision': self.dictionary.reading_revision, 'action': 'invalid', 'entries': [b.pk, a.pk]}).status_code, 400)
+        c, d = [self.sentence(s) for s in 'CD']
+        self.assertEqual(self.client.post(self.url('reading-sequence-new'), {
+            'revision': self.dictionary.reading_revision, 'action': 'dissolve', 'entries': [c.pk, d.pk]}).status_code, 400)
+        self.assertEqual(ReadingSequence.objects.count(), 1)
+        self.assertEqual(self.order(sequence), [a.pk, b.pk])
+
+    def test_dissolve_keeps_all_dictionary_content(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        sequence = self.sequence([a, b], 'Story')
+        before = (Entry.objects.count(), Contribution.objects.count())
+        self.dictionary.refresh_from_db()
+        response = self.client.post(self.url('reading-sequence-edit', sequence.pk), {
+            'revision': self.dictionary.reading_revision, 'action': 'dissolve'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual((Entry.objects.count(), Contribution.objects.count()), before)
+        self.assertFalse(ReadingSequence.objects.exists())
+        self.assertEqual(reading.paths(self.dictionary), [])
+
+    def test_export_preserves_label_order_and_creator(self):
+        a, b = [self.sentence(s) for s in 'AB']
+        sequence = self.sequence([b, a], 'Story label')
+        response = self.client.get(self.url('export'))
+        with zipfile.ZipFile(io.BytesIO(b''.join(response.streaming_content))) as archive:
+            rows = json.loads(archive.read('records.json'))
+            self.assertEqual(json.loads(archive.read('manifest.json'))['version'], 4)
+        record = next(r for r in rows if r['model'] == 'community_dictionary.readingsequence')
+        self.assertEqual(record['fields']['label'], 'Story label')
+        self.assertEqual(record['fields']['created_by'], self.owner.pk)
+        items = [r['fields'] for r in rows if r['model'] == 'community_dictionary.readingsequenceitem']
+        self.assertEqual([r['entry'] for r in sorted(items, key=lambda r: r['position'])], [b.pk, a.pk])
+        self.assertEqual({r['sequence'] for r in items}, {sequence.pk})

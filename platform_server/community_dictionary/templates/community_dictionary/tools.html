@@ -2,6 +2,7 @@
 {% block title %}{% translate "Tools" %}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate "Tools" %}</h1>
+<section class="panel"><h2>{% translate 'Reading sequences' %}</h2><p>{% translate 'Order sentences into stories and give each sequence an optional label.' %}</p><a class="button secondary" href="{% url 'community_dictionary:reading-sequences' dictionary.pk %}">{% translate 'Arrange reading sequences' %}</a></section>
 <p>{% translate "Work on many entries at once. Choose an operation to see its options before starting." %}</p>
 <section class="panel"><h2>{% translate "Word pictures" %}</h2><p>{% translate "Select word pictures to generate, regenerate or remove, and review batch and cumulative costs." %}</p><a class="button secondary" href="{% url 'community_dictionary:word-images' dictionary.pk %}">{% translate "Manage word pictures" %}</a></section>
 <section class="panel"><h2>{% translate "Add missing sentences" %}</h2>
