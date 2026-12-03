@@ -7,28 +7,75 @@ import subprocess
 import time
 
 
-def invoke(client,alias,event):
-    reply=client.invoke(FunctionName=alias,InvocationType='RequestResponse',Payload=json.dumps(event).encode())
+THROTTLE_DELAYS=(1,2,4,8,8,8)
+THROTTLE_WAIT_LIMIT=40
+
+
+def call_note(action,event,attempt):
+    # Finite operational metadata only. Never print payloads, aliases or errors.
+    action=action if action in {'open','tick','deploy','close'} else 'other'
+    print('CLARA_STAGING_CALL_V1 '+json.dumps({'schema':1,'action':action,
+        'event':event,'attempt':attempt},sort_keys=True),flush=True)
+
+
+def rejected_throttle(error):
+    response=getattr(error,'response',None)
+    return (type(response) is dict and type(response.get('Error')) is dict
+        and response['Error'].get('Code')=='TooManyRequestsException'
+        and type(response.get('ResponseMetadata')) is dict
+        and type(response['ResponseMetadata'].get('HTTPStatusCode')) is int
+        and response['ResponseMetadata']['HTTPStatusCode']==429)
+
+
+def invoke(client,alias,event,*,clock=time.time,sleep=time.sleep,not_after=None):
+    # Lambda's explicit429 means the function did not execute. Only that known
+    # rejection may be retried; transport errors and function replies may hide
+    # a completed mutation and must never be replayed here. SDK retries stay off.
+    limit=clock()+THROTTLE_WAIT_LIMIT
+    if not_after is not None:limit=min(limit,not_after)
+    body=json.dumps(event).encode()
+    for attempt in range(len(THROTTLE_DELAYS)+1):
+        if clock()>=limit:raise RuntimeError('coordinator_call_window_expired')
+        try:
+            reply=client.invoke(FunctionName=alias,InvocationType='RequestResponse',Payload=body)
+            break
+        except Exception as error:
+            if not rejected_throttle(error):
+                call_note(event.get('action'),'invoke_unconfirmed',attempt+1)
+                raise
+            call_note(event.get('action'),'rejected_before_execution',attempt+1)
+            if attempt==len(THROTTLE_DELAYS):
+                raise RuntimeError('coordinator_throttle_budget_exhausted') from None
+            retry_after=error.response.get('retryAfterSeconds')
+            delay=THROTTLE_DELAYS[attempt]
+            if retry_after is not None:
+                if type(retry_after) is not str or not retry_after.isascii() or not retry_after.isdecimal() or len(retry_after)>3:
+                    raise RuntimeError('coordinator_retry_delay_unverified') from None
+                delay=max(delay,int(retry_after))
+            if clock()+delay>=limit:
+                raise RuntimeError('coordinator_throttle_budget_exhausted') from None
+            sleep(delay)
     stream=reply['Payload']
     try:data=json.loads(stream.read(262144))
     finally:stream.close()
     if reply.get('FunctionError') or data.get('outcome')!='processed':
+        call_note(event.get('action'),'coordinator_not_processed',1)
         raise RuntimeError('coordinator_request_not_processed')
     return data['result']
 
 
 def execute(client,alias,event,environment,browser_check,clock=time.time,sleep=time.sleep,keep_open=False):
-    session=invoke(client,alias,{'action':'open','event':event,'environment':environment})
+    session=invoke(client,alias,{'action':'open','event':event,'environment':environment},clock=clock,sleep=sleep)
     lease,deadline=session['lease_id'],session['deadline']
     report={'schema':1,'target':'staging','lease_id':lease,'deadline':deadline,
             'candidate':session['commit'],'request_id':session['request_id'],'outcome':'failed'}
     try:
         while session['phase']=='starting' and clock()<deadline-60:
-            sleep(5);session=invoke(client,alias,{'action':'tick'})
+            sleep(5);session=invoke(client,alias,{'action':'tick'},clock=clock,sleep=sleep,not_after=deadline-60)
         if session['phase']!='ready':raise RuntimeError('staging_not_ready')
-        session=invoke(client,alias,{'action':'deploy','lease_id':lease})
+        session=invoke(client,alias,{'action':'deploy','lease_id':lease},clock=clock,sleep=sleep,not_after=deadline-60)
         while session['phase']=='deploying' and clock()<deadline-60:
-            sleep(5);session=invoke(client,alias,{'action':'tick'})
+            sleep(5);session=invoke(client,alias,{'action':'tick'},clock=clock,sleep=sleep,not_after=deadline-60)
         if session.get('phase')!='testing' or session.get('outcome')!='installed':
             raise RuntimeError('staging_install_not_verified')
         report['browser']=browser_check(session['commit'])
@@ -41,10 +88,10 @@ def execute(client,alias,event,environment,browser_check,clock=time.time,sleep=t
             report['session_left_open_until_original_deadline']=True
         else:
             try:
-                stopped=invoke(client,alias,{'action':'close','lease_id':lease})
                 limit=min(deadline+120,clock()+120)
+                stopped=invoke(client,alias,{'action':'close','lease_id':lease},clock=clock,sleep=sleep,not_after=limit)
                 while stopped['phase']=='stopping' and clock()<limit:
-                    sleep(5);stopped=invoke(client,alias,{'action':'tick'})
+                    sleep(5);stopped=invoke(client,alias,{'action':'tick'},clock=clock,sleep=sleep,not_after=limit)
                 report['stop_confirmed']=stopped['phase']=='closed'
             except Exception:
                 report['stop_confirmed']=False
