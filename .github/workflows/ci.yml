@@ -32,7 +32,33 @@ jobs:
       - run: pip install -r requirements.txt "psycopg[binary]"
       - name: Real row-lock races with mocked picture providers
         working-directory: platform_server
-        run: python manage.py test community_dictionary.tests.test_image_capacity --noinput
+        run: python manage.py test community_dictionary.tests.test_image_capacity community_dictionary.tests.test_simple_migration --noinput
+
+  simple-presentation-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser test dependencies
+        if: hashFiles('platform_server/community_dictionary/tests/test_simple_browser.py') != ''
+        run: |
+          pip install -r requirements.txt playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Review synthetic Simple dictionaries at a phone viewport
+        if: hashFiles('platform_server/community_dictionary/tests/test_simple_browser.py') != ''
+        working-directory: platform_server
+        env:
+          SIMPLE_BROWSER_SCREENSHOT: simple-dictionary-mobile.png
+        run: python manage.py test community_dictionary.tests.test_simple_browser --noinput
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simple-dictionary-browser
+          path: platform_server/simple-dictionary-mobile.png
+          if-no-files-found: ignore
+          retention-days: 14
 
   staging-templates:
     runs-on: ubuntu-latest
@@ -140,3 +166,4 @@ jobs:
         with:
           name: test-reports-${{ github.run_id }}
           path: reports/${{ github.run_id }}/
+
