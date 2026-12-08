@@ -9,5 +9,7 @@
 {% if reading_navigation.next %}<a class="button secondary" href="{{ reading_navigation.next }}">{% translate 'Next' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Next' %}</button>{% endif %}
 {% if reading_navigation.last %}<a class="button secondary" href="{{ reading_navigation.last }}">{% translate 'Go to end' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Go to end' %}</button>{% endif %}
 </nav>
+{% if reading_audio %}{% include 'community_dictionary/reading_audio.html' %}{% endif %}
 </section>
 {% endif %}
+
