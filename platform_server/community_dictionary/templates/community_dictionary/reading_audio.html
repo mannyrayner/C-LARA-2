@@ -1,0 +1,13 @@
+{% load i18n %}
+<div class="reading-audio" data-word-row data-entry-id="{{ reading_entry_id }}" data-audio-id="{{ reading_audio.id|default:'' }}">
+  <h3 class="sr-only" aria-hidden="true">{{ reading_text }}</h3>
+  <div class="word-actions">
+    {% if reading_audio %}
+    <button type="button" class="secondary" data-word-listen aria-label="{% blocktranslate with word=reading_text %}Listen to {{ word }}{% endblocktranslate %}" aria-pressed="false" hidden>{% translate "Listen" %}</button>
+    <audio controls preload="none" data-word-audio aria-label="{% blocktranslate with word=reading_text %}Recording of {{ word }}{% endblocktranslate %}" src="{% if public_browsing %}{% url 'community_dictionary:public-media' dictionary.pk reading_audio.id %}{% else %}{% url 'community_dictionary:media' dictionary.pk reading_audio.pk %}{% endif %}"></audio>
+    {% else %}<span class="help">{% translate "No recording available" %}</span>{% endif %}
+  </div>
+  {% if reading_audio and not public_browsing %}<p class="credit">{% if reading_audio.label %}{{ reading_audio.label }}{% else %}{% translate "Recording" %}{% endif %} · {{ reading_audio.controlled_by.username|default:reading_audio.author.username }}</p>{% endif %}
+  {% if reading_audio.synthetic or reading_audio.provenance.origin == 'synthetic' %}<p class="help">{% translate "AI-generated voice" %}</p>{% endif %}
+  <p class="help" data-word-playback-status role="status" hidden></p>
+</div>

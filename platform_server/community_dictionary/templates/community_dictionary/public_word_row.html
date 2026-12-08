@@ -1,17 +1,18 @@
 {% load i18n %}
 {% if row.form %}{% include 'community_dictionary/sentence_form_row.html' with public=True %}{% endif %}
-<article class="word-row" data-word-row data-entry-id="{{ row.id }}" data-audio-id="{{ row.audio.id|default:'' }}">
+<article class="word-row"{% if not hide_audio %} data-word-row data-entry-id="{{ row.id }}" data-audio-id="{{ row.audio.id|default:'' }}"{% endif %}>
 {% if row.form %}<p class="help">{% translate "Dictionary form" %}</p>{% endif %}
 <h3 dir="{{ dictionary.text_direction }}"{% if hide_heading %} class="sr-only"{% endif %}>{{ row.title }}</h3>
 {% include 'community_dictionary/lemma_picture.html' with lemma_picture=row.lemma_picture public=True %}
 {% if row.surface and row.surface != row.word and not row.form %}<p class="help" dir="auto">{% blocktranslate with surface=row.surface %}In the sentence: {{ surface }}{% endblocktranslate %}</p>{% endif %}
 <div class="word-actions">
-{% if row.audio %}<button type="button" class="secondary" data-word-listen aria-label="{% blocktranslate with word=row.title %}Listen to {{ word }}{% endblocktranslate %}" aria-pressed="false" hidden>{% translate "Listen" %}</button>
+{% if row.audio and not hide_audio %}<button type="button" class="secondary" data-word-listen aria-label="{% blocktranslate with word=row.title %}Listen to {{ word }}{% endblocktranslate %}" aria-pressed="false" hidden>{% translate "Listen" %}</button>
 <audio controls preload="none" data-word-audio aria-label="{% blocktranslate with word=row.title %}Recording of {{ word }}{% endblocktranslate %}" src="{% url 'community_dictionary:public-media' dictionary.pk row.audio.id %}"></audio>
-{% else %}<span class="help">{% translate "No recording available" %}</span>{% endif %}
+{% elif not row.audio and not hide_audio %}<span class="help">{% translate "No recording available" %}</span>{% endif %}
 {% if row.meaning %}<details class="word-translation"><summary>{% translate "Translation" %}</summary><p dir="auto">{{ row.meaning|linebreaksbr }}</p></details>{% endif %}
 {% if not on_entry_page %}<a class="word-page-link" href="{% url 'community_dictionary:public-word' dictionary.pk row.id %}">{% translate "Word page →" %}</a>{% endif %}
 </div>
-{% if row.audio.synthetic %}<p class="help">{% translate "AI-generated voice" %}</p>{% endif %}
+{% if row.audio.synthetic and not hide_audio %}<p class="help">{% translate "AI-generated voice" %}</p>{% endif %}
 <p class="help" data-word-playback-status role="status" hidden></p>
 </article>
+

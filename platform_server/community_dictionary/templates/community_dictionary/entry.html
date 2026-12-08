@@ -1,9 +1,10 @@
 {% extends 'community_dictionary/base.html' %}{% load static i18n %}{% load pronunciation_tags %}
 {% block title %}{{ entry.title }}{% endblock %}{% block content %}
 <p class="eyebrow">{% if dictionary.personal %}{% translate "Private collection" %} · {% endif %}{{ dictionary.name }}{% if entry.category %} · {{ entry.category }}{% endif %}</p>
+{% include 'community_dictionary/reading_navigation.html' with reading_audio=audio.0 reading_text=entry.title reading_entry_id=entry.pk %}
 <div class="page-heading"><h1 dir="{{ dictionary.text_direction }}">{{ entry.title }}</h1><span class="badge {% if not accepted %}pending{% endif %}">{% if accepted %}{% translate "Accepted material" %}{% else %}{% translate "Awaiting review" %}{% endif %}</span></div>
 {% include 'community_dictionary/entry_text_actions.html' %}
-{% include 'community_dictionary/reading_navigation.html' %}
+
 {% if automatic_publication %}<p class="badge">{% if language_check %}{% blocktranslate with username=language_check.checked_by.username %}Language checked by {{ username }}{% endblocktranslate %}{% else %}{% translate "AI-generated · published automatically without human review" %}{% endif %}</p>{% endif %}
 <div class="entry-layout">
   <section>
@@ -21,10 +22,10 @@
   <section class="panel"><h2>{% translate "Listen and explore" %}</h2>
     {% if entry.word and entry.entry_type != 'sentence' %}<p><a href="{% url 'community_dictionary:word' dictionary.pk entry.pk %}">{% translate "Word page →" %}</a></p>{% endif %}
     {% if entry.meaning %}<p class="eyebrow">{% translate "Meaning" %}{% if dictionary.explanation_language %} · {{ dictionary.explanation_language|community_language_name }}{% endif %}</p><p class="meaning" dir="auto">{{ entry.meaning|linebreaksbr }}</p>{% endif %}
-    {% for recording in audio %}<div class="audio-item">
+    {% for recording in audio %}{% if not reading_navigation or not forloop.first %}<div class="audio-item">
       <p><strong>{% if recording.label %}{{ recording.label }}{% else %}{% translate "Recording" %}{% endif %}</strong> · {{ recording.controlled_by.username|default:recording.author.username }}{% if recording.provenance.origin == 'synthetic' %} · {% translate "AI-generated voice" %}{% endif %}</p>
       <audio controls preload="none" src="{% url 'community_dictionary:media' dictionary.pk recording.pk %}"></audio>
-    </div>{% empty %}<p>{% translate "No accepted recording for this wording yet." %}</p>{% endfor %}
+    </div>{% endif %}{% empty %}<p>{% translate "No accepted recording for this wording yet." %}</p>{% endfor %}
     {% if not audio %}{% include 'community_dictionary/entry_audio_actions.html' %}{% endif %}
   </section>
 </div>
@@ -48,3 +49,4 @@
 {% include 'community_dictionary/entry_discussion.html' %}
 <script src="{% static 'community_dictionary/capture.js' %}?v=5" defer></script>
 {% endblock %}
+

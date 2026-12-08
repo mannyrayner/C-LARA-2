@@ -71,6 +71,65 @@ class ReadingSequenceTests(TestCase):
         self.assertIsNone(reading.navigation(self.dictionary, a))
         self.assertNotContains(self.visitor.get(self.url('public-dictionary')), 'A one-sentence draft')
 
+    def test_reader_navigation_and_primary_recording_precede_the_passage(self):
+        first, second = self.sentence('Opening passage'), self.sentence('Next passage')
+        self.sequence([first, second], 'Our story')
+        recording = Contribution.objects.create(entry=first, author=self.owner,
+            controlled_by=self.owner, kind='audio', status='accepted',
+            file_path='fixtures/reading.wav', mime_type='audio/wav')
+        for client, route, media in [(self.client, 'entry', 'media'),
+                                     (self.visitor, 'public-entry', 'public-media')]:
+            with self.subTest(route=route):
+                response = client.get(self.url(route, first.pk))
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode().split('<details class="panel" id="entry-options">', 1)[0]
+                source = 'src="' + self.url(media, recording.pk) + '"'
+                self.assertEqual(html.count('class="reading-audio"'), 1)
+                self.assertEqual(html.count(source), 1)
+                self.assertLess(html.index('class="reading-navigation"'), html.index('<h1'))
+                self.assertLess(html.index(source), html.index('<h1'))
+                self.assertContains(response, 'Next passage', count=0)
+                self.assertContains(response, 'Listen to Opening passage')
+
+    def test_moving_primary_audio_retains_other_recordings_once(self):
+        first, second = self.sentence('First passage'), self.sentence('Second passage')
+        self.sequence([first, second])
+        recordings = [Contribution.objects.create(entry=first, author=self.owner,
+            kind='audio', status='accepted', file_path=f'fixtures/reading-{i}.wav',
+            mime_type='audio/wav') for i in range(2)]
+        for client, route, media in [(self.client, 'entry', 'media'),
+                                     (self.visitor, 'public-entry', 'public-media')]:
+            response = client.get(self.url(route, first.pk))
+            self.assertContains(response, 'class="reading-audio"', count=1)
+            html = response.content.decode().split('<details class="panel" id="entry-options">', 1)[0]
+            for recording in recordings:
+                self.assertEqual(html.count('src="' + self.url(media, recording.pk) + '"'), 1)
+
+    def test_missing_or_pending_recording_keeps_an_empty_refreshable_reader(self):
+        first, second = self.sentence('First passage'), self.sentence('Second passage')
+        self.sequence([first, second])
+        pending = Contribution.objects.create(entry=first, author=self.owner,
+            kind='audio', status='pending', file_path='fixtures/private-pending.wav')
+        for client, route in [(self.client, 'entry'), (self.visitor, 'public-entry')]:
+            response = client.get(self.url(route, first.pk))
+            self.assertContains(response, 'class="reading-audio"', count=1)
+            self.assertContains(response, f'data-word-row data-entry-id="{first.pk}"', count=1)
+            self.assertNotContains(response, 'data-word-audio')
+            html = response.content.decode()
+            self.assertLess(html.index('class="reading-navigation"'), html.index('<h1'))
+        self.assertNotContains(self.visitor.get(self.url('public-entry', first.pk)),
+                               self.url('public-media', pending.pk))
+
+    def test_word_pages_keep_their_existing_audio_layout(self):
+        word = self.sentence('A vocabulary word', kind='word')
+        recording = Contribution.objects.create(entry=word, author=self.owner,
+            kind='audio', status='accepted', file_path='fixtures/word.wav', mime_type='audio/wav')
+        for client, route, media in [(self.client, 'word', 'media'),
+                                     (self.visitor, 'public-word', 'public-media')]:
+            response = client.get(self.url(route, word.pk))
+            self.assertNotContains(response, 'class="reading-audio"')
+            self.assertContains(response, 'src="' + self.url(media, recording.pk) + '"', count=1)
+
     def test_dante_chain_has_23_sentences_and_boundaries(self):
         entries = [self.sentence(f'Canto passage {i}') for i in range(23)]
         self.sequence(entries, 'Inferno')
@@ -301,3 +360,4 @@ class ReadingSequenceTests(TestCase):
         items = [r['fields'] for r in rows if r['model'] == 'community_dictionary.readingsequenceitem']
         self.assertEqual([r['entry'] for r in sorted(items, key=lambda r: r['position'])], [b.pk, a.pk])
         self.assertEqual({r['sequence'] for r in items}, {sequence.pk})
+
