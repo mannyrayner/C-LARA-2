@@ -104,14 +104,16 @@ class ReadingSequenceTests(TestCase):
             for recording in recordings:
                 self.assertContains(response, 'src="' + self.url(media, recording.pk) + '"', count=1)
 
-    def test_missing_or_pending_recording_does_not_create_a_reader_player(self):
+    def test_missing_or_pending_recording_keeps_an_empty_refreshable_reader(self):
         first, second = self.sentence('First passage'), self.sentence('Second passage')
         self.sequence([first, second])
         pending = Contribution.objects.create(entry=first, author=self.owner,
             kind='audio', status='pending', file_path='fixtures/private-pending.wav')
         for client, route in [(self.client, 'entry'), (self.visitor, 'public-entry')]:
             response = client.get(self.url(route, first.pk))
-            self.assertNotContains(response, 'class="reading-audio"')
+            self.assertContains(response, 'class="reading-audio"', count=1)
+            self.assertContains(response, f'data-word-row data-entry-id="{first.pk}"', count=1)
+            self.assertNotContains(response, 'data-word-audio')
             html = response.content.decode()
             self.assertLess(html.index('class="reading-navigation"'), html.index('<h1'))
         self.assertNotContains(self.visitor.get(self.url('public-entry', first.pk)),

@@ -8,7 +8,7 @@
 <div class="word-actions">
 {% if row.audio and not hide_audio %}<button type="button" class="secondary" data-word-listen aria-label="{% blocktranslate with word=row.title %}Listen to {{ word }}{% endblocktranslate %}" aria-pressed="false" hidden>{% translate "Listen" %}</button>
 <audio controls preload="none" data-word-audio aria-label="{% blocktranslate with word=row.title %}Recording of {{ word }}{% endblocktranslate %}" src="{% url 'community_dictionary:public-media' dictionary.pk row.audio.id %}"></audio>
-{% elif not row.audio %}<span class="help">{% translate "No recording available" %}</span>{% endif %}
+{% elif not row.audio and not hide_audio %}<span class="help">{% translate "No recording available" %}</span>{% endif %}
 {% if row.meaning %}<details class="word-translation"><summary>{% translate "Translation" %}</summary><p dir="auto">{{ row.meaning|linebreaksbr }}</p></details>{% endif %}
 {% if not on_entry_page %}<a class="word-page-link" href="{% url 'community_dictionary:public-word' dictionary.pk row.id %}">{% translate "Word page →" %}</a>{% endif %}
 </div>
