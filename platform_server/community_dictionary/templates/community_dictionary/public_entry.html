@@ -2,8 +2,11 @@
 {% block title %}{{ row.title }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ dictionary.name }} · {{ dictionary.language|community_language_name }} · {% translate "Public view" %}</p>
-{% include 'community_dictionary/reading_navigation.html' with reading_audio=row.audio reading_text=row.title reading_entry_id=row.id %}
+{% include 'community_dictionary/reading_navigation.html' with reading_primary=True %}
+<div class="reading-passage">
+{% if reading_navigation %}{% include 'community_dictionary/reading_audio.html' with reading_audio=row.audio reading_text=row.title reading_entry_id=row.id %}{% endif %}
 <h1 dir="{{ dictionary.text_direction }}">{{ row.title }}</h1>
+</div>
 
 {% if row.automatic_unreviewed %}<p class="help">{% translate "AI-generated · published automatically without human review" %}</p>{% endif %}
 <div class="entry-layout">

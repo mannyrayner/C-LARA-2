@@ -9,7 +9,15 @@
 {% if reading_navigation.next %}<a class="button secondary" href="{{ reading_navigation.next }}">{% translate 'Next' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Next' %}</button>{% endif %}
 {% if reading_navigation.last %}<a class="button secondary" href="{{ reading_navigation.last }}">{% translate 'Go to end' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Go to end' %}</button>{% endif %}
 </nav>
-{% if reading_entry_id %}{% include 'community_dictionary/reading_audio.html' %}{% endif %}
+{% if reading_primary %}
+<form class="inline-form actions reading-jump" method="get" action="{{ reading_navigation.current_url }}">
+  <label for="reading-page-number">{% translate 'Go to page' %}
+    <input id="reading-page-number" type="number" name="reading_page" inputmode="numeric" min="1" max="{{ reading_navigation.total }}" step="1" value="{{ reading_navigation.position }}" required{% if reading_navigation.jump_error %} aria-invalid="true" aria-describedby="reading-page-error"{% endif %}>
+  </label>
+  <button type="submit" class="secondary">{% translate 'Go' %}</button>
+</form>
+{% if reading_navigation.jump_error %}<p class="error" id="reading-page-error" role="alert">{{ reading_navigation.jump_error }}</p>{% endif %}
+{% endif %}
 </section>
 {% endif %}
 

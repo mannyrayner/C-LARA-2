@@ -1,7 +1,9 @@
 """Optional reading order. No content, vocabulary or provider calls are changed."""
 from collections import OrderedDict
 
+from django import forms
 from django.db import transaction
+from django.http import Http404
 from django.urls import reverse
 from django.utils.translation import gettext
 
@@ -52,8 +54,33 @@ def navigation(dictionary, entry, *, public=False):
                     'first': entries[0]['url'] if index else None,
                     'previous': entries[index - 1]['url'] if index else None,
                     'next': entries[index + 1]['url'] if index + 1 < len(entries) else None,
-                    'last': entries[-1]['url'] if index + 1 < len(entries) else None}
+                    'last': entries[-1]['url'] if index + 1 < len(entries) else None,
+                    'current_url': item['url'],
+                    'page_urls': [page['url'] for page in entries]}
     return None
+
+
+def page_jump(navigation, query):
+    """Resolve a read-only page jump within this entry's visible sequence.
+
+    Invalid input leaves the current passage in place with a form error. URLs
+    come only from the accepted sequence projection, never from request input.
+    """
+    if 'reading_page' not in query:
+        return None
+    if navigation is None:
+        raise Http404
+    values = query.getlist('reading_page')
+    field = forms.IntegerField(min_value=1, max_value=navigation['total'])
+    try:
+        if len(values) != 1:
+            raise forms.ValidationError('ambiguous_page')
+        page = field.clean(values[0])
+    except forms.ValidationError:
+        navigation['jump_error'] = gettext('Choose a page from 1 to %(total)s.') % {
+            'total': navigation['total']}
+        return None
+    return navigation['page_urls'][page - 1]
 
 
 def _lock(dictionary, user, revision):
@@ -177,3 +204,4 @@ def dissolve_sequence(dictionary, user, revision, sequence_id):
     sequence = ReadingSequence.objects.get(pk=sequence_id, dictionary=dictionary)
     sequence.delete()
     _finish(dictionary, user, 'reading_sequence_removed')
+

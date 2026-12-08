@@ -298,6 +298,11 @@ def contribute(request, pk, entry_id=None, request_id=None, audio_only=False, pi
 def entry_detail(request, pk, entry_id):
     dictionary = get_dictionary(request.user, pk)
     entry = get_entry(dictionary, entry_id)
+    from .reading import navigation as reading_navigation, page_jump
+    navigation = reading_navigation(dictionary, entry)
+    destination = page_jump(navigation, request.GET)
+    if destination:
+        return redirect(destination)
     presentation = summary(entry, dictionary)
     from .capture_forms import DescriptionModeForm
     from .capture import image_statuses
@@ -342,14 +347,13 @@ def entry_detail(request, pk, entry_id):
         link_form.fields['word_entry'].queryset = link_form.fields['word_entry'].queryset.exclude(pk__in=sentence_ids)
     from .port_vocabulary import pending
     sentence_data['vocabulary_needs_refresh'] = entry.entry_type == 'sentence' and pending(entry)
-    from .reading import navigation as reading_navigation
-    sentence_data['reading_navigation'] = reading_navigation(dictionary, entry)
+    sentence_data['reading_navigation'] = navigation
     if image and image.status == 'accepted':
         sentence_data['picture_sentences'] = Entry.objects.filter(dictionary=dictionary, entry_type='sentence', archived=False,
             selected_image__shared_from=image, selected_image__status='accepted').exclude(word='')
         if image.shared_from_id and image.shared_from.entry.dictionary_id == dictionary.pk and image.shared_from.status == 'accepted':
             sentence_data['original_picture'] = image.shared_from
-    return render(request, 'community_dictionary/entry.html', context(request, dictionary, **sentence_data, **presentation, description_modes=description_modes, can_describe_image=can_describe_image, linked_words=linked_rows, link_form=link_form, contributions=contributions, audio=[c for c in contributions if c.kind == 'audio' and c.status == 'accepted' and c.file_path and not c.outdated_tts], notes=[c for c in reversed(contributions) if c.kind == 'note' and c.status != 'removed' and c.label != 'Partner request'], requests=members_requests, form=NoteForm(), can_request=Partnership.objects.filter(dictionary=dictionary, partners__user=request.user, partners__accepted=True).exists(), events=dictionary.events.filter(entry=entry).select_related('actor')[:30]))
+    return render(request, 'community_dictionary/entry.html', context(request, dictionary, **sentence_data, **presentation, description_modes=description_modes, can_describe_image=can_describe_image, linked_words=linked_rows, link_form=link_form, contributions=contributions, audio=[c for c in contributions if c.kind == 'audio' and c.status == 'accepted' and c.file_path and not c.outdated_tts], notes=[c for c in reversed(contributions) if c.kind == 'note' and c.status != 'removed' and c.label != 'Partner request'], requests=members_requests, form=NoteForm(), can_request=Partnership.objects.filter(dictionary=dictionary, partners__user=request.user, partners__accepted=True).exists(), events=dictionary.events.filter(entry=entry).select_related('actor')[:30]), status=400 if navigation and navigation.get('jump_error') else 200)
 
 
 @login_required
@@ -847,3 +851,4 @@ def export_dictionary(request, pk):
     response = FileResponse(output, as_attachment=True, filename=f'community-dictionary-{pk}.zip')
     response['Cache-Control'] = 'private, no-store'
     return response
+

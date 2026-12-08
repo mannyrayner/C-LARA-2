@@ -71,7 +71,7 @@ class ReadingSequenceTests(TestCase):
         self.assertIsNone(reading.navigation(self.dictionary, a))
         self.assertNotContains(self.visitor.get(self.url('public-dictionary')), 'A one-sentence draft')
 
-    def test_reader_navigation_and_primary_recording_precede_the_passage(self):
+    def test_reader_audio_is_at_the_top_of_the_passage_outside_navigation(self):
         first, second = self.sentence('Opening passage'), self.sentence('Next passage')
         self.sequence([first, second], 'Our story')
         recording = Contribution.objects.create(entry=first, author=self.owner,
@@ -87,9 +87,82 @@ class ReadingSequenceTests(TestCase):
                 self.assertEqual(html.count('class="reading-audio"'), 1)
                 self.assertEqual(html.count(source), 1)
                 self.assertLess(html.index('class="reading-navigation"'), html.index('<h1'))
+                navigation_html = html.split('class="reading-navigation"', 1)[1].split('</section>', 1)[0]
+                self.assertNotIn('class="reading-audio"', navigation_html)
+                self.assertLess(html.index('class="reading-passage"'), html.index('class="reading-audio"'))
                 self.assertLess(html.index(source), html.index('<h1'))
                 self.assertContains(response, 'Next passage', count=0)
                 self.assertContains(response, 'Listen to Opening passage')
+
+    def test_page_number_form_and_jumps_work_in_member_and_public_views(self):
+        entries = [self.sentence(text) for text in ['Opening', 'Middle', 'Ending']]
+        self.sequence(entries, 'Our story')
+        self.dictionary.refresh_from_db()
+        revision = self.dictionary.reading_revision
+        for client, route in [(self.client, 'entry'), (self.visitor, 'public-entry')]:
+            with self.subTest(route=route):
+                response = client.get(self.url(route, entries[0].pk))
+                self.assertContains(response, 'id="reading-page-number"', count=1)
+                self.assertContains(response, 'name="reading_page" inputmode="numeric" min="1" max="3"')
+                self.assertContains(response, 'for="reading-page-number">Go to page')
+                for number, target in enumerate(entries, 1):
+                    jump = client.get(self.url(route, entries[0].pk), {'reading_page': number})
+                    self.assertRedirects(jump, self.url(route, target.pk))
+                arrived = client.get(self.url(route, entries[1].pk))
+                self.assertEqual(arrived.context['reading_navigation']['position'], 2)
+        self.dictionary.refresh_from_db()
+        self.assertEqual(self.dictionary.reading_revision, revision)
+
+    def test_invalid_page_numbers_leave_the_passage_with_an_accessible_error(self):
+        first, second = self.sentence('Opening'), self.sentence('Ending')
+        self.sequence([first, second])
+        for client, route in [(self.client, 'entry'), (self.visitor, 'public-entry')]:
+            for value in ['', '0', '-1', '3', '1.5', 'not a page', '9' * 200, ['1', '2']]:
+                with self.subTest(route=route, value=value):
+                    response = client.get(self.url(route, first.pk), {'reading_page': value})
+                    self.assertEqual(response.status_code, 400)
+                    self.assertContains(response, 'Choose a page from 1 to 2.', status_code=400)
+                    self.assertContains(response, 'aria-invalid="true" aria-describedby="reading-page-error"', status_code=400)
+                    self.assertContains(response, '<h1', status_code=400)
+                    self.assertNotIn('Location', response)
+
+    def test_page_jumps_skip_withdrawn_passages_and_stay_in_the_current_story(self):
+        first, hidden, last, other, other_end = [self.sentence(text) for text in
+            ['Opening', 'Withdrawn secret', 'Ending', 'Another story', 'Another ending']]
+        self.sequence([first, hidden, last], 'First story')
+        self.sequence([other, other_end], 'Second story')
+        Contribution.objects.filter(pk=hidden.current_text_id).update(status='withdrawn')
+        for client, route in [(self.client, 'entry'), (self.visitor, 'public-entry')]:
+            self.assertRedirects(client.get(self.url(route, first.pk), {'reading_page': 2}),
+                                 self.url(route, last.pk))
+            response = client.get(self.url(route, first.pk), {'reading_page': 3})
+            self.assertEqual(response.status_code, 400)
+            self.assertNotContains(response, 'Withdrawn secret', status_code=400)
+            self.assertNotContains(response, self.url(route, other.pk), status_code=400)
+
+    def test_page_jump_preserves_membership_and_public_access_boundaries(self):
+        first, second = self.sentence('Opening'), self.sentence('Ending')
+        self.sequence([first, second])
+        stranger = Client(); stranger.force_login(self.outsider)
+        self.assertEqual(stranger.get(self.url('entry', first.pk), {'reading_page': 2}).status_code, 404)
+        self.assertRedirects(self.visitor.get(self.url('public-entry', first.pk), {'reading_page': 2}),
+                             self.url('public-entry', second.pk))
+        self.dictionary.public_browsing_enabled = False
+        self.dictionary.save(update_fields=['public_browsing_enabled'])
+        self.assertEqual(self.visitor.get(self.url('public-entry', first.pk), {'reading_page': 2}).status_code, 404)
+        isolated = self.sentence('Outside any story')
+        self.assertEqual(self.client.get(self.url('entry', isolated.pk), {'reading_page': 1}).status_code, 404)
+
+    def test_page_jump_labels_and_errors_use_the_interface_language(self):
+        first, second = self.sentence('Opening'), self.sentence('Ending')
+        self.sequence([first, second])
+        for language, label, error in [
+                ('fr', 'Aller à la page', 'Choisissez une page de 1 à 2.'),
+                ('sk', 'Prejsť na stranu', 'Vyberte stranu od 1 do 2.')]:
+            self.client.cookies['community_ui_language'] = language
+            page = self.client.get(self.url('entry', first.pk), {'reading_page': 3})
+            self.assertContains(page, label, status_code=400)
+            self.assertContains(page, error, status_code=400)
 
     def test_moving_primary_audio_retains_other_recordings_once(self):
         first, second = self.sentence('First passage'), self.sentence('Second passage')
