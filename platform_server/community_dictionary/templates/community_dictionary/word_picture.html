@@ -20,5 +20,5 @@
 <button class="secondary" name="action" value="none">{% translate "Use No simple picture symbol" %}</button> <button class="secondary" name="action" value="remove">{% translate "Hide word picture" %}</button></section>
 <section class="panel"><h2>{% translate "Upload a replacement" %}</h2>{{ form.photo.errors }}<p>{{ form.photo.label_tag }} {{ form.photo }}</p><p>{{ form.upload_consent }} {{ form.upload_consent.label_tag }}</p><button class="secondary" name="action" value="upload">{% translate "Use replacement picture" %}</button></section>
 {% if own_pictures %}<details class="panel"><summary>{% translate "Choose an existing picture" %}</summary><select name="image_id" aria-label="{% translate 'Existing word picture' %}">{% for picture in own_pictures %}<option value="{{ picture.pk }}">{{ picture.label|default:picture.pk }}</option>{% endfor %}</select><button class="secondary" name="action" value="select">{% translate "Use selected picture" %}</button></details>{% endif %}
-</form><p><a href="{% url 'community_dictionary:word' dictionary.pk entry.pk %}">{% translate "Back to word page" %}</a></p>
+</form><p><a href="{% url 'community_dictionary:word' dictionary.pk entry.pk %}">{% if dictionary.is_simple %}{% translate "Back to entry" %}{% else %}{% translate "Back to word page" %}{% endif %}</a></p>
 {% endblock %}

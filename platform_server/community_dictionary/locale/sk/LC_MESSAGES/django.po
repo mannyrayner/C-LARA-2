@@ -9052,3 +9052,33 @@ msgstr "Prejsť"
 msgid "Choose a page from 1 to %(total)s."
 msgstr "Vyberte stranu od 1 do %(total)s."
 
+
+msgid "Presentation"
+msgstr "Zobrazenie"
+
+msgid "Simple dictionary"
+msgstr "Jednoduchý slovník"
+
+msgid "Full dictionary"
+msgstr "Úplný slovník"
+
+msgid "Simple dictionary — words and expressions with pictures and audio"
+msgstr "Jednoduchý slovník — slová a výrazy s obrázkami a zvukom"
+
+msgid "Full dictionary — pictures, words and sentences"
+msgstr "Úplný slovník — obrázky, slová a vety"
+
+msgid "Changing presentation keeps all existing content. Full dictionary restores sentence browsing and tools."
+msgstr "Zmena zobrazenia zachová všetok existujúci obsah. Úplný slovník obnoví prehliadanie viet a nástroje na prácu s vetami."
+
+msgid "Change presentation"
+msgstr "Zmeniť zobrazenie"
+
+msgid "Back to collection"
+msgstr "Späť na zbierku"
+
+msgid "Choose or replace picture"
+msgstr "Vybrať alebo nahradiť obrázok"
+
+msgid "No picture available"
+msgstr "Obrázok nie je k dispozícii"

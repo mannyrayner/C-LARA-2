@@ -31,6 +31,11 @@ def media_url(dictionary, contribution):
 
 
 def catalogue(dictionary, category=''):
+    if dictionary.is_simple:
+        from .public_practice import catalogue as accepted_catalogue
+        rows, categories, revision = accepted_catalogue(dictionary, category, visitor=False)
+        revision = hashlib.sha256(json.dumps([revision, dictionary.membership_revision]).encode()).hexdigest()
+        return rows, categories, revision
     entries = list(Entry.objects.filter(dictionary=dictionary, archived=False)
         .select_related('current_text', 'current_meaning', 'current_category', 'lemma_image')
         .prefetch_related(Prefetch('contributions', queryset=Contribution.objects.filter(

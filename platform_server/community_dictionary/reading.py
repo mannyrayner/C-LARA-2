@@ -20,6 +20,8 @@ def sentences(dictionary):
 
 
 def paths(dictionary, *, public=False, include_short=False):
+    if dictionary.is_simple:
+        return []
     words = dict(sentences(dictionary).values_list('pk', 'public_word'))
     groups = OrderedDict()
     rows = ReadingSequenceItem.objects.filter(sequence__dictionary=dictionary,
@@ -44,6 +46,8 @@ def paths(dictionary, *, public=False, include_short=False):
 
 
 def navigation(dictionary, entry, *, public=False):
+    if dictionary.is_simple:
+        return None
     if entry.entry_type != 'sentence':
         return None
     for group in paths(dictionary, public=public):

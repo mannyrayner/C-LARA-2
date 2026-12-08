@@ -56,7 +56,7 @@ def context(request, dictionary=None, **extra):
         settings = authorised_settings(dictionary)
         google_voice = settings.voice if settings else ''
     return {'google_audio_fallback':google_fallback_audio, 'google_word_voice':google_voice, 'dictionary': dictionary, 'editor': bool(dictionary and is_editor(request.user, dictionary)), 'owner': bool(dictionary and is_owner(request.user, dictionary)), 'primary_owner': bool(dictionary and dictionary.owner_id == request.user.pk), 'coordinator': bool(dictionary and is_coordinator(request.user, dictionary)), 'submission_id': uuid.uuid4(),
-        'writing_mode': personal_mode == 'writing', 'guided_mode': personal_mode == 'guided',
+        'writing_mode': personal_mode == 'writing' and not dictionary.is_simple, 'guided_mode': personal_mode == 'guided' and not dictionary.is_simple,
         'tools_page': page in {'tools', 'reading-sequences', 'reading-sequence-new', 'reading-sequence-edit', 'reading-order', 'batch-descriptions', 'image-only-copy',
             'mwe-audio', 'mwe-audio-run', 'port-start', 'port-update',
             'port-vocabulary', 'port-run', 'port-review', 'forms-start', 'forms-run', 'homographs-start', 'homographs-run', 'audio-review', 'audio-review-run', 'google-word-audio', 'word-audio-compare'}, **extra}
@@ -189,6 +189,10 @@ def dictionary(request, pk):
     participation = controls(request.user, item)
     if not participation['can_browse']:
         return render(request, 'community_dictionary/participation_status.html', {'project': item, 'participation': participation})
+    if item.is_simple:
+        from .simple import collection
+        from .port_views import no_store
+        return no_store(collection(request, item))
     mode = request.GET.get('view') if request.GET.get('view') in {'words', 'sentences'} else 'pictures'
     show = request.GET.get('show', 'accepted') if mode == 'pictures' else 'accepted'
     query = request.GET.get('q', '').strip()[:200]
@@ -236,7 +240,7 @@ def contribute(request, pk, entry_id=None, request_id=None, audio_only=False, pi
     dictionary = get_dictionary(request.user, pk)
     from .learning import mode
     personal_mode = mode(request, dictionary)
-    if request.method == 'GET' and not entry_id and not request_id and personal_mode in {'writing', 'guided'} and request.GET.get('usual') != '1':
+    if not dictionary.is_simple and request.method == 'GET' and not entry_id and not request_id and personal_mode in {'writing', 'guided'} and request.GET.get('usual') != '1':
         return redirect(f'community_dictionary:{personal_mode}-start', pk=pk)
     entry = get_entry(dictionary, entry_id) if entry_id else None
     response_to = None
@@ -260,7 +264,10 @@ def contribute(request, pk, entry_id=None, request_id=None, audio_only=False, pi
         form = EntryAudioForm(request.POST or None, request.FILES or None, initial=initial)
     else:
         form = ContributionForm(request.POST or None, request.FILES or None, initial=initial, dictionary=dictionary,
-            user=request.user, check_entry=entry if editing else None)
+            user=request.user, check_entry=entry if editing and not dictionary.is_simple else None)
+        if dictionary.is_simple and (entry is None or editing):
+            form.fields['word'].required = True
+            form.fields['word'].label = gettext('Word or expression')
     if request.method == 'POST':
         if not form.is_valid():
             return fail(request, form.errors.as_text())
@@ -278,7 +285,7 @@ def contribute(request, pk, entry_id=None, request_id=None, audio_only=False, pi
             publish = bool(is_editor(request.user, dictionary) and form.cleaned_data.get('publish_now'))
             add_contributions(target, request.user, form.cleaned_data, paths, publish=publish, response_to=response_to)
             target.refresh_from_db()
-            if entry and publish and before != (target.word, target.meaning):
+            if not dictionary.is_simple and entry and publish and before != (target.word, target.meaning):
                 from .refresh import available
                 if available(request.user, target):
                     if check_snapshot:
@@ -298,6 +305,12 @@ def contribute(request, pk, entry_id=None, request_id=None, audio_only=False, pi
 def entry_detail(request, pk, entry_id):
     dictionary = get_dictionary(request.user, pk)
     entry = get_entry(dictionary, entry_id)
+    if dictionary.is_simple and entry.entry_type == 'word':
+        from . import public_browsing as public
+        from .simple import detail
+        current = public.words(dictionary).filter(pk=entry.pk).first()
+        if current:
+            return detail(request, dictionary, current)
     from .reading import navigation as reading_navigation, page_jump
     navigation = reading_navigation(dictionary, entry)
     destination = page_jump(navigation, request.GET)
@@ -706,6 +719,8 @@ def people(request, pk):
 def media(request, pk, contribution_id):
     dictionary = get_dictionary(request.user, pk)
     item = get_object_or_404(Contribution, pk=contribution_id, entry__dictionary=dictionary)
+    if dictionary.is_simple and item.withdrawal_holds.exists():
+        raise Http404
     if not item.file_path or item.status in {'removed', 'withdrawn'}:
         raise Http404
     # Withdrawn material is no longer shared, while editors can inspect rejected proposals.

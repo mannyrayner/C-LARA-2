@@ -23,7 +23,7 @@ def home(request, pk):
     dictionary = get_dictionary(request.user, pk)
     rows, categories, _ = practice.catalogue(dictionary, request.GET.get('category', ''))
     return render(request, 'community_dictionary/practice.html', context(request, dictionary,
-        describe_pictures=picture_practice.available(dictionary),
+        describe_pictures=not dictionary.is_simple and picture_practice.available(dictionary),
         **page_data(request, dictionary, rows, categories)))
 
 
@@ -80,7 +80,9 @@ def game_response(request, rows, revision):
 @require_GET
 def media(request, pk, contribution_id):
     dictionary = get_dictionary(request.user, pk)
-    part = get_object_or_404(Contribution.objects.select_related('entry'), pk=contribution_id,
+    from . import public_browsing as public
+    parts = public.contributions(dictionary) if dictionary.is_simple else Contribution.objects.all()
+    part = get_object_or_404(parts.select_related('entry'), pk=contribution_id,
         entry__dictionary=dictionary, entry__archived=False, status='accepted', kind__in=['image', 'audio'])
     if not part.file_path or outdated_tts(part, part.entry, dictionary):
         raise Http404

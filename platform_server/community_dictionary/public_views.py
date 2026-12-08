@@ -70,6 +70,9 @@ def home(request):
 @visitor_page
 def dictionary(request, pk):
     item = get_object_or_404(public.dictionaries(), pk=pk)
+    if item.is_simple:
+        from .simple import collection
+        return collection(request, item, visitor=True)
     mode = request.GET.get('view') if request.GET.get('view') in {'words', 'sentences'} else 'pictures'
     query = request.GET.get('q', '').strip()[:200]
     category = request.GET.get('category', '')[:80]
@@ -103,6 +106,9 @@ def dictionary(request, pk):
 def entry(request, pk, entry_id, word_only=False):
     item = get_object_or_404(public.dictionaries(), pk=pk)
     record = get_object_or_404(public.words(item) if word_only else public.entries(item), pk=entry_id)
+    if item.is_simple and record.entry_type == 'word' and record.public_word:
+        from .simple import detail
+        return detail(request, item, record, visitor=True)
     row = public.row(record, item)
     if not row['word'] and not row['image'] and not row['audio']:
         raise Http404

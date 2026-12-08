@@ -375,6 +375,7 @@ def approve(user, run_id):
                 clear_preview(obsolete,'Replaced by vocabulary from accepted destination sentences.')
     if not port.target_id:
         port.destination = Dictionary.objects.create(name=port.name,language=port.language,
+            presentation_mode=port.source.presentation_mode,
             explanation_language=port.explanation_language,owner=user,photo_ai_enabled=port.source.photo_ai_enabled,
             tts_enabled=bool(tts.language_code(port.language)), image_generation_enabled=False,
             sentence_capture_enabled=port.source.sentence_capture_enabled,

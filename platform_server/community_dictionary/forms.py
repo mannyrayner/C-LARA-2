@@ -9,6 +9,10 @@ from . import learning
 
 
 class DictionaryForm(forms.ModelForm):
+    presentation_mode = forms.ChoiceField(required=False, initial="full", label=_("Presentation"),
+        choices=[("simple", _("Simple dictionary — words and expressions with pictures and audio")),
+                 ("full", _("Full dictionary — pictures, words and sentences"))],
+        help_text=_("Changing presentation keeps all existing content. Full dictionary restores sentence browsing and tools."))
     creation_defaults = True
     generation_level = forms.ChoiceField(choices=learning.LEVELS, required=False, initial='beginner',
         label=_('Level of AI-generated language'), help_text=_(
@@ -23,7 +27,7 @@ class DictionaryForm(forms.ModelForm):
 
     class Meta:
         model = Dictionary
-        fields = ['name', 'language', 'explanation_language', 'photo_ai_enabled', 'tts_enabled', 'image_generation_enabled', 'automatic_word_images', 'sentence_capture_enabled']
+        fields = ['name', 'language', 'presentation_mode', 'explanation_language', 'photo_ai_enabled', 'tts_enabled', 'image_generation_enabled', 'automatic_word_images', 'sentence_capture_enabled']
         labels = {'name': _('Name'), 'language': _('Language we are collecting'),
                   'explanation_language': _('Language for explanations (optional)'),
                   'text_direction': _('Text direction')}
@@ -50,6 +54,9 @@ class DictionaryForm(forms.ModelForm):
                 self.initial['sentence_capture_enabled'] = bool(supported and
                     self.initial.get('tts_enabled', True) and
                     language_code(self.initial.get('explanation_language') or 'English'))
+
+    def clean_presentation_mode(self):
+        return self.cleaned_data.get("presentation_mode") or self.instance.presentation_mode or "full"
 
     def save_learning_settings(self):
         from .models import DictionaryLearningSettings
@@ -79,7 +86,7 @@ class DictionaryForm(forms.ModelForm):
 class DictionarySettingsForm(DictionaryForm):
     creation_defaults = False
     class Meta(DictionaryForm.Meta):
-        fields = ['name', 'language', 'explanation_language', 'text_direction', 'photo_ai_enabled', 'tts_enabled', 'image_generation_enabled', 'automatic_word_images', 'sentence_capture_enabled']
+        fields = ['name', 'language', 'presentation_mode', 'explanation_language', 'text_direction', 'photo_ai_enabled', 'tts_enabled', 'image_generation_enabled', 'automatic_word_images', 'sentence_capture_enabled']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

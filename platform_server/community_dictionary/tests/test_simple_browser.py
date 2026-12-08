@@ -1,0 +1,117 @@
+"""Real Chromium review of synthetic data, reusable before staging review.
+
+This disposable-server test is not a staging deployment or human acceptance.
+"""
+import importlib.util
+import os
+import tempfile
+from pathlib import Path
+from unittest import skipUnless
+
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
+from django.urls import reverse
+
+from community_dictionary.models import Dictionary, Entry, Contribution
+from community_dictionary.simple_staging_fixture import prepare
+
+
+@skipUnless(importlib.util.find_spec('playwright'), 'Optional Chromium browser dependency is not installed')
+class SimpleBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.config = override_settings(COMMUNITY_DICTIONARY_MEDIA_ROOT=Path(self.temp.name),
+            PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'], OPENAI_API_KEY='')
+        self.config.enable(); self.addCleanup(self.config.disable)
+        self.owner = get_user_model().objects.create_user('staging-owner', password='disposable-browser-fixture')
+        self.fixtures = prepare(self.owner)['fixtures']
+
+    def test_mobile_collection_audio_contribution_and_reversible_mode(self):
+        from playwright.sync_api import sync_playwright, expect
+        def url(path): return self.live_server_url + path
+        full = Dictionary.objects.get(name='Staging presentation review: full')
+        before = list(Entry.objects.filter(dictionary=full).values())
+        parts = list(Contribution.objects.filter(entry__dictionary=full).values())
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                context = browser.new_context(viewport={'width':390,'height':844})
+                page = context.new_page()
+                page.goto(url(reverse('community_dictionary:login')))
+                page.locator('[name="username"]').fill('staging-owner')
+                page.locator('[name="password"]').fill('disposable-browser-fixture')
+                page.get_by_role('button', name='Log in', exact=True).click()
+                page.goto(url(self.fixtures['simple']['dictionary_url']))
+                expect(page.locator('.simple-card')).to_have_count(2)
+                expect(page.get_by_role('link', name='Sentences', exact=True)).to_have_count(0)
+                expect(page.get_by_role('link', name='Start reading', exact=True)).to_have_count(0)
+                card = page.locator('.simple-card').filter(has_text='Evening star')
+                image = card.locator('img').get_attribute('src')
+                button = card.locator('[data-word-listen]')
+                button.click(); expect(button).to_have_attribute('aria-pressed', 'true')
+                button.click(); expect(button).to_have_attribute('aria-pressed', 'false')
+                card.get_by_role('link').click()
+                expect(page.locator('.entry-image')).to_have_attribute('src', image)
+                expect(page.get_by_role('link', name='Word page →', exact=True)).to_have_count(0)
+                page.get_by_role('link', name='Back to collection', exact=True).click()
+                page.get_by_label('Search words, translations and meanings', exact=True).fill('silver')
+                page.get_by_label('Category', exact=True).select_option('Titles')
+                page.get_by_role('button', name='Search', exact=True).click()
+                expect(page.locator('.simple-card')).to_have_count(1)
+                page.locator('.simple-card').get_by_role('link').click()
+                page.get_by_role('link', name='Back to collection', exact=True).click()
+                expect(page.get_by_label('Search words, translations and meanings', exact=True)).to_have_value('silver')
+                expect(page.get_by_label('Category', exact=True)).to_have_value('Titles')
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+
+                for mode in ('simple', 'full'):
+                    page.goto(url(self.fixtures['full']['settings_url']))
+                    page.get_by_label('Presentation').select_option(mode)
+                    page.get_by_role('button', name='Save settings', exact=True).click()
+                    page.goto(url(self.fixtures['full']['dictionary_url']) + '?view=sentences')
+                    if mode == 'simple':
+                        expect(page.locator('.simple-card')).to_have_count(2)
+                        expect(page.get_by_text('A sentence stays in Full mode.', exact=True)).to_have_count(0)
+                    else:
+                        expect(page.get_by_role('link', name='Sentences', exact=True)).to_have_count(1)
+                        expect(page.get_by_role('heading', name='A sentence stays in Full mode.', exact=True)).to_have_count(1)
+
+                # Exercise the creation choice and ordinary no-sentence contribution.
+                page.goto(url(reverse('community_dictionary:manage')))
+                page.get_by_text('Create a dictionary', exact=True).click()
+                form = page.locator('[data-dictionary-create]')
+                form.get_by_label('Name').fill('Browser-created Simple dictionary')
+                form.get_by_label('Language we are collecting').fill('English')
+                form.get_by_label('Presentation').select_option('simple')
+                for field in ('photo_ai_enabled','tts_enabled','image_generation_enabled','sentence_capture_enabled','automatic_word_images'):
+                    form.locator('[name="' + field + '"]').uncheck()
+                form.get_by_role('button', name='Create dictionary', exact=True).click()
+                expect(page.locator('.simple-collection')).to_have_count(1)
+                page.get_by_role('link', name='+ Contribute', exact=True).click()
+                page.get_by_label('Word or expression').fill('Det sjunde inseglet')
+                page.locator('[name="meaning"]').fill('The Seventh Seal')
+                page.get_by_role('button', name='Save', exact=True).first.click()
+                expect(page.get_by_role('heading', name='Det sjunde inseglet', exact=True)).to_have_count(1)
+                expect(page.get_by_text('No recording available', exact=True)).to_have_count(1)
+                expect(page.get_by_text('No picture available', exact=True)).to_have_count(1)
+
+                visitor = browser.new_context(viewport={'width':390,'height':844}).new_page()
+                visitor.goto(url(self.fixtures['simple']['public_url']))
+                expect(visitor.locator('.simple-card')).to_have_count(2)
+                expect(visitor.get_by_role('link', name='+ Contribute', exact=True)).to_have_count(0)
+                response = visitor.goto(url(self.fixtures['full']['public_url']))
+                self.assertEqual(response.status, 404)
+                # Files are synthetic and kept only in the native CI artifact.
+                output = os.environ.get('SIMPLE_BROWSER_SCREENSHOT')
+                if output:
+                    page.goto(url(self.fixtures['simple']['dictionary_url']))
+                    page.screenshot(path=output, full_page=True)
+            finally:
+                browser.close()
+
+        self.assertEqual(before, list(Entry.objects.filter(dictionary=full).values()))
+        self.assertEqual(parts, list(Contribution.objects.filter(entry__dictionary=full).values()))
+        created = Dictionary.objects.get(name='Browser-created Simple dictionary')
+        self.assertTrue(created.is_simple)
+        self.assertFalse(created.public_browsing_enabled or created.discoverable)
