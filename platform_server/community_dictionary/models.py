@@ -12,6 +12,12 @@ from .voices import DEFAULT_VOICE, VOICE_CHOICES
 
 
 class Dictionary(models.Model):
+    presentation_mode = models.CharField(max_length=8, default="full", db_default="full", choices=[("full", "Full dictionary"), ("simple", "Simple dictionary")])
+
+    @property
+    def is_simple(self):
+        return self.presentation_mode == "simple"
+
     sentence_capture_enabled = models.BooleanField(default=False)
     capture_daily_limit = models.PositiveIntegerField(default=10)
     capture_revision = models.PositiveIntegerField(default=0)
