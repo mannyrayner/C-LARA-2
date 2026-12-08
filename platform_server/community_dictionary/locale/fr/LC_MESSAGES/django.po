@@ -9168,3 +9168,14 @@ msgstr ""
 
 msgid "Reading order saved."
 msgstr "Ordre de lecture enregistré."
+
+msgid "Go to page"
+msgstr "Aller à la page"
+
+msgid "Go"
+msgstr "Aller"
+
+#, python-format
+msgid "Choose a page from 1 to %(total)s."
+msgstr "Choisissez une page de 1 à %(total)s."
+

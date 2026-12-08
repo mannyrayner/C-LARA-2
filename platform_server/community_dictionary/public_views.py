@@ -106,6 +106,11 @@ def entry(request, pk, entry_id, word_only=False):
     row = public.row(record, item)
     if not row['word'] and not row['image'] and not row['audio']:
         raise Http404
+    from .reading import navigation as reading_navigation, page_jump
+    navigation = reading_navigation(item, record, public=True)
+    destination = page_jump(navigation, request.GET)
+    if destination:
+        return redirect(destination)
     if 'picture' in request.GET:
         picture = next((p for p in row['images'] if str(p['id']) == request.GET['picture']), None)
         if picture is None:
@@ -119,12 +124,12 @@ def entry(request, pk, entry_id, word_only=False):
         related = public.sentences(item).filter(Q(pk__in=related.values('pk')) |
             Q(selected_image__shared_from_id=row['image']['id'],
               selected_image__in=public.contributions(item).filter(kind='image'))).exclude(pk=record.pk)
-    from .reading import navigation as reading_navigation
     return render(request, 'community_dictionary/public_entry.html', context(request, item,
-        reading_navigation=reading_navigation(item, record, public=True),
+        reading_navigation=navigation,
         row=row, word_page=word_only, words=words,
         related_sentences=[public.row(e, item) for e in related],
-        pictures=public.pictures_for(record, item) if word_only else row['images']))
+        pictures=public.pictures_for(record, item) if word_only else row['images']),
+        status=400 if navigation and navigation.get('jump_error') else 200)
 
 
 @visitor_page
@@ -163,3 +168,4 @@ def change_access(request, pk):
         event(item, request.user, 'public_browsing', detail='Enabled; contributor permission confirmed' if enabled else 'Disabled')
     messages.success(request, gettext('Public browsing enabled.') if enabled else gettext('Public browsing disabled.'))
     return redirect('community_dictionary:settings', pk=pk)
+

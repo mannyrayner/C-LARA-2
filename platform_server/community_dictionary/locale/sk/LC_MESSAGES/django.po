@@ -9041,3 +9041,14 @@ msgstr ""
 
 msgid "Reading order saved."
 msgstr "Poradie čítania bolo uložené."
+
+msgid "Go to page"
+msgstr "Prejsť na stranu"
+
+msgid "Go"
+msgstr "Prejsť"
+
+#, python-format
+msgid "Choose a page from 1 to %(total)s."
+msgstr "Vyberte stranu od 1 do %(total)s."
+
