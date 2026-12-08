@@ -35,7 +35,7 @@ jobs:
         run: python manage.py test community_dictionary.tests.test_image_capacity community_dictionary.tests.test_simple_migration --noinput
 
   simple-presentation-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -166,3 +166,4 @@ jobs:
         with:
           name: test-reports-${{ github.run_id }}
           path: reports/${{ github.run_id }}/
+
