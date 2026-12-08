@@ -47,6 +47,13 @@ class SimpleBrowserTests(StaticLiveServerTestCase):
                 expect(page.get_by_role('link', name='Sentences', exact=True)).to_have_count(0)
                 expect(page.get_by_role('link', name='Start reading', exact=True)).to_have_count(0)
                 card = page.locator('.simple-card').filter(has_text='Evening star')
+                missing = page.locator('.simple-card').filter(has_text='The silver moon')
+                placeholder = missing.get_by_text('No picture available', exact=True)
+                # A page can fit the viewport while an overflow-hidden card clips
+                # its text. Check the missing-image panel itself at phone width.
+                self.assertTrue(placeholder.evaluate('e => { const s = getComputedStyle(e); return parseFloat(s.fontSize) <= 16 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight; }'))
+                self.assertAlmostEqual(card.locator('.card-image').evaluate('e => e.getBoundingClientRect().height'),
+                    missing.locator('.card-image').evaluate('e => e.getBoundingClientRect().height'), delta=1)
                 image = card.locator('img').get_attribute('src')
                 button = card.locator('[data-word-listen]')
                 button.click(); expect(button).to_have_attribute('aria-pressed', 'true')
