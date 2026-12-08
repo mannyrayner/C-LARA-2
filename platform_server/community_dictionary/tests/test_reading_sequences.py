@@ -82,7 +82,7 @@ class ReadingSequenceTests(TestCase):
             with self.subTest(route=route):
                 response = client.get(self.url(route, first.pk))
                 self.assertEqual(response.status_code, 200)
-                html = response.content.decode()
+                html = response.content.decode().split('<details class="panel" id="entry-options">', 1)[0]
                 source = 'src="' + self.url(media, recording.pk) + '"'
                 self.assertEqual(html.count('class="reading-audio"'), 1)
                 self.assertEqual(html.count(source), 1)
@@ -101,8 +101,9 @@ class ReadingSequenceTests(TestCase):
                                      (self.visitor, 'public-entry', 'public-media')]:
             response = client.get(self.url(route, first.pk))
             self.assertContains(response, 'class="reading-audio"', count=1)
+            html = response.content.decode().split('<details class="panel" id="entry-options">', 1)[0]
             for recording in recordings:
-                self.assertContains(response, 'src="' + self.url(media, recording.pk) + '"', count=1)
+                self.assertEqual(html.count('src="' + self.url(media, recording.pk) + '"'), 1)
 
     def test_missing_or_pending_recording_keeps_an_empty_refreshable_reader(self):
         first, second = self.sentence('First passage'), self.sentence('Second passage')
