@@ -1,0 +1,14 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{{ dictionary.name }}{% endblock %}{% block content %}
+<div class="page-heading"><h1>{{ dictionary.name }}</h1>{% if not public_browsing %}{% include 'community_dictionary/dictionary_options.html' %}{% endif %}</div>
+{% if owner %}<p><a href="{% url 'community_dictionary:settings' dictionary.pk %}">{% translate "Settings" %}</a></p>{% endif %}
+<form class="search" method="get"><label class="sr-only" for="search">{% translate "Search words, translations and meanings" %}</label><input id="search" name="q" value="{{ query }}" placeholder="{% translate 'Search words, translations and meanings' %}"><label class="sr-only" for="category">{% translate "Category" %}</label><select id="category" name="category"><option value="">{% translate "All categories" %}</option>{% for tag in categories %}<option{% if tag == category %} selected{% endif %}>{{ tag }}</option>{% endfor %}</select><button>{% translate "Search" %}</button></form>
+<p class="help">{% blocktranslate count total=page.paginator.count %}{{ total }} entry{% plural %}{{ total }} entries{% endblocktranslate %}</p>
+<div class="entry-grid simple-collection">{% for row in rows %}<article class="entry-card simple-card">
+<a href="{{ row.url }}"><div class="card-image">{% if row.image_url %}<img src="{{ row.image_url }}" loading="lazy" alt="{{ row.word }}">{% else %}<span class="help">{% translate "No picture available" %}</span>{% endif %}</div><div class="card-copy"><h2 dir="{{ dictionary.text_direction }}">{{ row.word }}</h2></div></a>
+<div class="card-copy">{% if row.meaning %}<p dir="auto">{{ row.meaning|linebreaksbr }}</p>{% endif %}{% if row.category %}<p class="badge">{{ row.category }}</p>{% endif %}
+{% include 'community_dictionary/reading_audio.html' with reading_audio=row.audio reading_text=row.word reading_entry_id=row.id %}
+{% if row.image.provenance.origin == 'generated' %}<p class="help">{% translate "AI-generated picture" %}</p>{% endif %}</div>
+</article>{% empty %}<p class="empty">{% translate "No accepted words match this view." %}</p>{% endfor %}</div>
+{% if page.has_other_pages %}<nav class="pagination" aria-label="{% translate 'Pages' %}">{% if page.has_previous %}<a href="?q={{ query|urlencode }}&amp;category={{ category|urlencode }}&amp;page={{ page.previous_page_number }}">{% translate '← Previous' %}</a>{% endif %}<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?q={{ query|urlencode }}&amp;category={{ category|urlencode }}&amp;page={{ page.next_page_number }}">{% translate 'Next →' %}</a>{% endif %}</nav>{% endif %}
+{% endblock %}

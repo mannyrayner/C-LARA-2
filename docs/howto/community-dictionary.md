@@ -474,6 +474,16 @@ retain a minimal attribution/status record, with their content cleared. Server
 backups and existing owner exports may still contain earlier copies. Changing
 membership removes future server access but cannot recall files already downloaded.
 
+## Simple dictionary presentation
+
+Owners and active co-owners can choose **Presentation** in Settings or when creating a dictionary. **Full dictionary** remains the default for existing dictionaries, older backups and new forms. **Simple dictionary** presents accepted word/expression entries as one searchable, category-filtered collection. Names and titles remain complete entries; identical wording does not merge separate records.
+
+The collection and detail page use the same current shared word picture, falling back to a usable accepted entry picture. Missing pictures or recordings do not hide a word. Listen uses current accepted audio, including human recordings; browsing never starts generation. Picture attribution, AI labels and contribution history remain accessible. Changing the picture through the existing word-picture controls changes this shared selection. Quiz clue suitability remains independent of presentation.
+
+Simple contributions use the existing word-entry form and review permissions. Sentence browsing, reading sequences, picture-description prompts and personal sentence workflows are omitted from ordinary Simple navigation. The saved Full-mode workflow preference and all sentences, media, histories and IDs remain intact. Switching back to Full restores those views. Existing entry and word bookmarks retain their access rules. Presentation does not change privacy, discoverability or membership.
+
+The mode is included in dictionary exports, image copies and new language versions. Older serialised backups without it use Full. The additive migration0032 stores the mode on Dictionary, with both an application default and a persistent database default of `full` so that previous application code can still create dictionaries during schema-first preparation or code recovery. This does not add a new database file. Deployment requires the separate migration-capable route; the ordinary code-only controller continues to reject migration changes.
+
 ## Export, backup and restoration
 
 An owner or active co-owner’s **Download this dictionary and its media** link downloads a ZIP containing:

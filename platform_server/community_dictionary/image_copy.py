@@ -37,6 +37,7 @@ def create(source, user, name, selection='both'):
     if not originals:
         raise Conflict('There are no images matching that review status to copy.')
     target = Dictionary.objects.create(owner=user, name=name, language=source.language,
+        presentation_mode=source.presentation_mode,
         explanation_language=source.explanation_language, text_direction=source.text_direction,
         photo_ai_enabled=source.photo_ai_enabled, tts_enabled=source.tts_enabled,
         sentence_capture_enabled=source.sentence_capture_enabled,

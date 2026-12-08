@@ -9179,3 +9179,33 @@ msgstr "Aller"
 msgid "Choose a page from 1 to %(total)s."
 msgstr "Choisissez une page de 1 à %(total)s."
 
+
+msgid "Presentation"
+msgstr "Présentation"
+
+msgid "Simple dictionary"
+msgstr "Dictionnaire simple"
+
+msgid "Full dictionary"
+msgstr "Dictionnaire complet"
+
+msgid "Simple dictionary — words and expressions with pictures and audio"
+msgstr "Dictionnaire simple — mots et expressions avec images et audio"
+
+msgid "Full dictionary — pictures, words and sentences"
+msgstr "Dictionnaire complet — images, mots et phrases"
+
+msgid "Changing presentation keeps all existing content. Full dictionary restores sentence browsing and tools."
+msgstr "Changer de présentation conserve tout le contenu existant. Le dictionnaire complet rétablit la navigation et les outils pour les phrases."
+
+msgid "Change presentation"
+msgstr "Changer la présentation"
+
+msgid "Back to collection"
+msgstr "Retour à la collection"
+
+msgid "Choose or replace picture"
+msgstr "Choisir ou remplacer l’image"
+
+msgid "No picture available"
+msgstr "Aucune image disponible"

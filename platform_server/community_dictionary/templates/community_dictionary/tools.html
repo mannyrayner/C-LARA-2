@@ -2,23 +2,23 @@
 {% block title %}{% translate "Tools" %}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate "Tools" %}</h1>
-<section class="panel"><h2>{% translate 'Reading sequences' %}</h2><p>{% translate 'Order sentences into stories and give each sequence an optional label.' %}</p><a class="button secondary" href="{% url 'community_dictionary:reading-sequences' dictionary.pk %}">{% translate 'Arrange reading sequences' %}</a></section>
+{% if not dictionary.is_simple %}<section class="panel"><h2>{% translate 'Reading sequences' %}</h2><p>{% translate 'Order sentences into stories and give each sequence an optional label.' %}</p><a class="button secondary" href="{% url 'community_dictionary:reading-sequences' dictionary.pk %}">{% translate 'Arrange reading sequences' %}</a></section>{% endif %}
 <p>{% translate "Work on many entries at once. Choose an operation to see its options before starting." %}</p>
 <section class="panel"><h2>{% translate "Word pictures" %}</h2><p>{% translate "Select word pictures to generate, regenerate or remove, and review batch and cumulative costs." %}</p><a class="button secondary" href="{% url 'community_dictionary:word-images' dictionary.pk %}">{% translate "Manage word pictures" %}</a></section>
-<section class="panel"><h2>{% translate "Add missing sentences" %}</h2>
+{% if not dictionary.is_simple %}<section class="panel"><h2>{% translate "Add missing sentences" %}</h2>
 <p>{% translate "Suggest sentences for pictures that do not yet have them, then build their vocabulary. Review each stage or accept all ready suggestions." %}</p>
 <a class="button secondary" href="{% url 'community_dictionary:batch-descriptions' dictionary.pk %}">{% translate "Add missing sentences" %}</a>
-</section>
+</section>{% endif %}
 <section class="panel"><h2>{% translate "Language versions" %}</h2>
 <a class="button secondary" href="{% url 'community_dictionary:port-start' dictionary.pk %}">{% translate "Create a version in another language" %}</a>
-{% if dictionary.language_port %}<p><a class="button secondary" href="{% url 'community_dictionary:port-vocabulary' dictionary.language_port.source_id dictionary.language_port.pk %}">{% translate "Build or update vocabulary from accepted sentences" %}</a></p><p><a href="{% url 'community_dictionary:port-update' dictionary.language_port.source_id dictionary.language_port.pk %}">{% translate "Update this version from its source dictionary" %}</a></p>{% endif %}
+{% if dictionary.language_port and not dictionary.is_simple %}<p><a class="button secondary" href="{% url 'community_dictionary:port-vocabulary' dictionary.language_port.source_id dictionary.language_port.pk %}">{% translate "Build or update vocabulary from accepted sentences" %}</a></p><p><a href="{% url 'community_dictionary:port-update' dictionary.language_port.source_id dictionary.language_port.pk %}">{% translate "Update this version from its source dictionary" %}</a></p>{% endif %}
 <p class="help">{% translate "Preview the cost, approve processing, then review the translated entries." %}</p></section>
 <section class="panel"><h2>{% translate "Expression audio pilot" %}</h2><p>{% translate "Try carrier-based AI audio for English, French, Swedish, German, Italian and Icelandic multi-word entries, or explicitly selected Japanese entries. Earlier audio is retained; human recordings are protected." %}</p><a class="button secondary" href="{% url 'community_dictionary:mwe-audio' dictionary.pk %}">{% translate "Regenerate AI expression audio" %}</a></section>
-<section class="panel"><h2>{% translate "Testing picture descriptions" %}</h2>
+{% if not dictionary.is_simple %}<section class="panel"><h2>{% translate "Testing picture descriptions" %}</h2>
 <p>{% translate "Create a fresh dictionary from accepted images, pictures awaiting review, or both. Copied pictures start awaiting review." %}</p>
 <a class="button secondary" href="{% url 'community_dictionary:image-only-copy' dictionary.pk %}">{% translate "Create an image-only copy" %}</a>
-</section>
-<section class="panel"><h2>{% translate "Forms used in sentences" %}</h2><p>{% translate "Add contextual translations and audio to existing sentence vocabulary. Completed forms and human corrections are kept." %}</p><a class="button secondary" href="{% url 'community_dictionary:forms-start' dictionary.pk %}">{% translate "Add missing sentence forms" %}</a></section>
+</section>{% endif %}
+{% if not dictionary.is_simple %}<section class="panel"><h2>{% translate "Forms used in sentences" %}</h2><p>{% translate "Add contextual translations and audio to existing sentence vocabulary. Completed forms and human corrections are kept." %}</p><a class="button secondary" href="{% url 'community_dictionary:forms-start' dictionary.pk %}">{% translate "Add missing sentence forms" %}</a></section>{% endif %}
 <section class="panel"><h2>{% translate "Review homograph audio" %}</h2><p>{% translate "Listen to words and sentence forms whose spelling also occurs in English. Mark problems, generate previews, and choose which recordings to replace." %}</p><a class="button secondary" href="{% url 'community_dictionary:audio-review' dictionary.pk %}">{% translate "Review homograph audio" %}</a></section>
 <section class="panel"><h2>{% translate "Homograph audio experiment" %}</h2><p>{% translate "Compare pronunciation guidance with carrier extraction. Listen, rate and export experimental recordings without replacing dictionary audio." %}</p><a class="button secondary" href="{% url 'community_dictionary:homographs-start' dictionary.pk %}">{% translate "Compare homograph audio" %}</a></section>
 <section class="panel"><h2>{% translate "Google word audio" %}</h2><p>{% translate "Generate Google recordings for existing words and sentence forms, accept replacements together or individually, and restore earlier audio if needed. Human recordings are protected." %}</p><a class="button secondary" href="{% url 'community_dictionary:google-word-audio' dictionary.pk %}">{% translate "Convert word audio to Google" %}</a></section>

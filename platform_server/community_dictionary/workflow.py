@@ -39,6 +39,8 @@ def run_url(run):
 
 
 def suggestion(user, dictionary, *, details=False):
+    if dictionary.is_simple:
+        return None
     with reading():
         return _suggestion(user, dictionary, details=details)
 

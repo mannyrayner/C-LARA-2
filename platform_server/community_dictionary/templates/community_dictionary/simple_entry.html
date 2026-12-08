@@ -1,0 +1,15 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{{ row.word }}{% endblock %}{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p><p><a href="{{ back_url }}">{% translate "Back to collection" %}</a></p>
+<h1 dir="{{ dictionary.text_direction }}">{{ row.word }}</h1>
+{% if row.meaning %}<p class="lead" dir="auto">{{ row.meaning|linebreaksbr }}</p>{% endif %}
+{% include 'community_dictionary/reading_audio.html' with reading_audio=row.audio reading_text=row.word reading_entry_id=row.id %}
+{% if row.image_url %}<img class="entry-image" src="{{ row.image_url }}" alt="{{ row.word }}">
+{% if image.provenance.origin == 'generated' %}<p class="badge">{% translate "AI-generated picture" %}</p>{% endif %}
+{% if not public_browsing %}<p class="credit">{{ image.label }} · {{ image.controlled_by.username|default:image.author.username }}</p>{% endif %}
+{% if image.provenance.public_attribution %}<p class="credit">{{ image.provenance.public_attribution }}</p>{% endif %}{% if image.provenance.license %}<p class="credit">{{ image.provenance.license }}</p>{% endif %}
+{% else %}<p class="help">{% translate "No picture available" %}</p>{% endif %}
+{% if not public_browsing %}<div class="actions"><a class="button secondary" href="{% url 'community_dictionary:contribute' dictionary.pk entry.pk %}?wording=1">{% translate "Edit words" %}</a><a class="button secondary" href="{% url 'community_dictionary:record-audio' dictionary.pk entry.pk %}">{% translate "Record audio" %}</a>{% if editor %}<a class="button secondary" href="{% url 'community_dictionary:word-picture' dictionary.pk entry.pk %}">{% translate "Choose or replace picture" %}</a>{% else %}<a class="button secondary" href="{% url 'community_dictionary:add-picture' dictionary.pk entry.pk %}">{% translate "Add a photo" %}</a>{% endif %}</div>
+<details class="panel"><summary>{% translate "Contributions & versions" %}</summary>{% include 'community_dictionary/entry_versions.html' %}{% include 'community_dictionary/entry_history.html' %}</details>
+{% include 'community_dictionary/entry_discussion.html' %}{% endif %}
+{% endblock %}

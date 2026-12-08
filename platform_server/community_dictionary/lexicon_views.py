@@ -20,6 +20,12 @@ from .views import context, fail
 def word_detail(request, pk, entry_id):
     dictionary = get_dictionary(request.user, pk)
     entry = get_object_or_404(vocabulary(dictionary), pk=entry_id)
+    if dictionary.is_simple:
+        from . import public_browsing as public
+        from .simple import detail
+        accepted = public.words(dictionary).filter(pk=entry.pk).first()
+        if accepted:
+            return detail(request, dictionary, accepted)
     from .capture import sentence_context
     return render(request, 'community_dictionary/word.html', context(
         request, dictionary, entry=entry, **sentence_context(entry), row=word_row(entry, dictionary),
