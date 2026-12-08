@@ -42,10 +42,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install browser test dependencies
+        if: hashFiles('platform_server/community_dictionary/tests/test_simple_browser.py') != ''
         run: |
           pip install -r requirements.txt playwright==1.56.0
           python -m playwright install --with-deps chromium
       - name: Review synthetic Simple dictionaries at a phone viewport
+        if: hashFiles('platform_server/community_dictionary/tests/test_simple_browser.py') != ''
         working-directory: platform_server
         env:
           SIMPLE_BROWSER_SCREENSHOT: simple-dictionary-mobile.png
