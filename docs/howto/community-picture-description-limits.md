@@ -11,7 +11,7 @@ allowed in 24 hours, choose **Preview daily cost**, then approve the estimate an
 choose **Confirm**. Going back without confirming changes nothing. Owners and co-owners
 can change this shared setting; members can see usage when starting a description.
 
-- Newly created, image-only copied and language-ported dictionaries start at **100**.
+- Newly created, image-only copied and language-ported dictionaries start at **200**.
   Existing dictionaries keep their stored limits, including the old default of 10. The allowance is shared by all
   members of that dictionary. For example, raising it to 50 when 10 attempts have
   been made leaves 40 attempts available.
@@ -30,7 +30,7 @@ can change this shared setting; members can see usage when starting a descriptio
 
 The activity shows **Daily allowance used up**, with a short explanation. Owners
 and co-owners get **Add N more**, leading directly to the existing signed cost
-preview and confirmation. The proposal is at least 100, or 25 beyond the current
+preview and confirmation. The proposal is at least 200, or 25 beyond the current
 limit/usage, bounded by the server ceiling. It never automatically raises a limit,
 resets usage, starts an AI call, or retries a blocked submission. Members are told
 to ask an owner or try again later. Server/account ceilings are explained separately;

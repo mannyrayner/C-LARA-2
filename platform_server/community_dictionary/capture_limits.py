@@ -20,7 +20,7 @@ ESTIMATE_VERSION = 'capture-budget-vocabulary-3'
 INPUT_TOKENS = 16000
 OUTPUT_TOKENS = vocabulary_policy.MAX_OUTPUT_TOKENS
 AUDIO_ALLOWANCE_USD = Decimal('.30')
-NEW_DICTIONARY_LIMIT = 100
+NEW_DICTIONARY_LIMIT = 200
 
 
 class AllowanceExhausted(Conflict):

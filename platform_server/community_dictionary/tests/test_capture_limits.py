@@ -172,4 +172,4 @@ class CaptureLimitTests(TestCase):
         self.d.refresh_from_db();self.assertEqual(self.d.capture_daily_limit,10)
         self.image();self.d.capture_daily_limit=50;self.d.save()
         copy=image_copy.create(self.d,self.owner,'New image-only copy')
-        self.assertEqual(copy.capture_daily_limit,100)
+        self.assertEqual(copy.capture_daily_limit,200)

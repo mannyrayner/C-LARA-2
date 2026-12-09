@@ -109,10 +109,16 @@ or relabelled as different speech.
   28 September lists $12/million output audio tokens and $0.60/million input text
   tokens; the provider invoice is authoritative. Usage records leave token
   counters at zero instead of inventing measured usage.
-- `C_LARA_COMMUNITY_TTS_DAILY_LIMIT` defaults to 20 attempts per rolling 24 hours,
+- `C_LARA_COMMUNITY_TTS_DAILY_LIMIT` defaults to 200 attempts per rolling 24 hours,
   independently per user across dictionaries and per dictionary across users.
   Failed/discarded attempts count. This is separate from the existing photo limit.
   Set it to zero to stop new synthesis globally, or uncheck the dictionary setting.
+  An explicit environment value takes precedence over this default. On an existing
+  server, an operator can set `C_LARA_COMMUNITY_TTS_DAILY_LIMIT=200` without a code
+  release, then perform the normal controlled web-service restart after active
+  requests drain. Verify that **Create spoken audio → Cost and privacy** reports
+  200 before creating more recordings. This preserves rolling usage and saved media;
+  it does not start generation. The entry/practice allowance is separate.
 - A committed submission receipt prevents repeat POSTs from repeating a provider
   call. Automatic SDK retries are disabled. An interrupted/failed request can
   still incur a provider charge even without a recovered result; do not assume

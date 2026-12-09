@@ -7,7 +7,7 @@ fallback languages such as Igbo. Unsupported languages leave these defaults
 off. Picture descriptions also require saved audio and a supported explanation
 language.
 
-New dictionaries start with **100 entry creation and practice attempts per rolling
+New dictionaries start with **200 entry creation and practice attempts per rolling
 24 hours**, shared by their members. **Automatically illustrate new word pages**
 is selected by default as well. Automatic illustration also requires AI picture
 generation and a supported language, and uses the separate picture allowance.
