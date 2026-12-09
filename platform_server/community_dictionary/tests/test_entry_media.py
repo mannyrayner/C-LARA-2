@@ -80,6 +80,62 @@ class EntryMediaTests(TestCase):
     def audio_save(self, study, **extra):
         return self.client.post(self.url('audio-action', study.pk), {'action':'save', 'consent':'on', 'publish_now':'on', **extra})
 
+    def test_pronunciation_correction_preview_preserves_wording_picture_and_earlier_audio(self):
+        old = add_contributions(self.entry, self.owner, {'prepared_audio': speech_fixture()[0]}, [], publish=True)[0]
+        wording, version, image = self.entry.word, self.entry.text_version, self.entry.selected_image_id
+        hint = 'Uttala ordet med svenskt sj-ljud.'
+        token = uuid.uuid4()
+        page = self.client.get(self.url('audio-start', self.entry.pk))
+        self.assertContains(page, 'Pronunciation guidance (optional)')
+        self.generate(token, pronunciation_guidance=hint)
+        self.generate(token, pronunciation_guidance='Another hint must not repeat a paid call.')
+        self.assertEqual(self.speech.call_count, 1)
+        self.assertEqual(self.speech.call_args.kwargs['pronunciation_guidance'], hint)
+        self.assertEqual(self.speech.call_args.args[0], wording)
+        study = AudioStudy.objects.get()
+        self.assertEqual(study.synthesis['pronunciation_guidance'], hint)
+        self.assertContains(self.client.get(self.url('audio-study', study.pk)), hint)
+        self.entry.refresh_from_db(); old.refresh_from_db()
+        self.assertEqual((self.entry.word, self.entry.text_version, self.entry.selected_image_id), (wording, version, image))
+        self.assertEqual(old.status, 'accepted')
+        self.assertEqual(self.audio_save(study).status_code, 302)
+        study.refresh_from_db()
+        self.assertEqual(study.saved_contribution.provenance['synthesis']['pronunciation_guidance'], hint)
+        old.refresh_from_db(); self.assertEqual(old.status, 'accepted')  # Human contribution protected.
+        self.assertTrue(path_for(old.file_path).is_file())
+
+    def test_pronunciation_guidance_requires_normal_consent_and_is_bounded(self):
+        self.assertContains(self.generate(pronunciation_guidance='x' * 1001), 'at most 1000 characters')
+        self.assertEqual(self.generate(pronunciation_guidance='En svensk anvisning.', ai_consent='').status_code, 200)
+        self.speech.assert_not_called()
+        self.assertFalse(AudioStudy.objects.exists())
+
+    def test_failed_correction_retains_guidance_and_current_audio(self):
+        old = add_contributions(self.entry, self.owner, {'prepared_audio': speech_fixture()[0]}, [], publish=True)[0]
+        hint = 'Uttala namnet på svenska.'
+        self.speech.side_effect = TimeoutError
+        self.generate(pronunciation_guidance=hint)
+        study = AudioStudy.objects.get()
+        self.assertEqual(study.status, 'failed')
+        self.assertEqual(study.synthesis['pronunciation_guidance'], hint)
+        old.refresh_from_db(); self.assertEqual(old.status, 'accepted')
+
+    def test_sentence_guidance_and_preview_markup_are_handled_safely(self):
+        self.entry.entry_type = 'sentence'; self.entry.save(update_fields=['entry_type'])
+        hint = '<script>not markup</script> Use natural sentence stress.'
+        self.generate(pronunciation_guidance=hint)
+        self.assertEqual(self.speech.call_args.kwargs['speech_kind'], 'sentence')
+        self.assertEqual(self.speech.call_args.kwargs['pronunciation_guidance'], hint)
+        page = self.client.get(self.url('audio-study', AudioStudy.objects.get().pk))
+        self.assertContains(page, '&lt;script&gt;not markup&lt;/script&gt;')
+        self.assertNotContains(page, '<script>not markup</script>')
+
+    @override_settings(COMMUNITY_DICTIONARY_TTS_DAILY_LIMIT=0)
+    def test_pronunciation_correction_does_not_bypass_daily_limit(self):
+        self.assertContains(self.generate(pronunciation_guidance='En svensk anvisning.'), 'daily audio-generation limit')
+        self.speech.assert_not_called()
+        self.assertFalse(AudioStudy.objects.exists())
+
     def edit_words(self):
         add_contributions(self.entry, self.owner, {'word':'en häst', 'meaning':'horse',
             'base_version':self.entry.text_version}, [], publish=True)

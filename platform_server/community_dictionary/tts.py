@@ -123,10 +123,14 @@ def report_cost(report):
 
 
 def synthesize(text, *, language, model, voice, api_key, meaning='', meaning_language='',
-               report=None, guidance_model=None, guidance_prices=None, before_request=None, speech_kind='entry'):
+               report=None, guidance_model=None, guidance_prices=None, before_request=None, speech_kind='entry',
+               pronunciation_guidance=''):
     if (model != MODEL or voice not in VOICE_NAMES or language not in LANGUAGES.values()
             or not 0 < len(text) <= 255 or speech_kind not in {'entry', 'sentence'}):
         raise ValueError('unsupported_synthesis')
+    if not isinstance(pronunciation_guidance, str) or len(pronunciation_guidance) > 1000:
+        raise ValueError('invalid_pronunciation_guidance')
+    pronunciation_guidance = pronunciation_guidance.strip()
     # Import lazily: URL loading must not initialize optional SDK dependencies.
     from pipeline.audio import OpenAITTSEngine
     report = report if report is not None else {}
@@ -158,6 +162,12 @@ def synthesize(text, *, language, model, voice, api_key, meaning='', meaning_lan
             hints = pronunciation.parse_guidance(response)
             report['guidance'] = hints
             instructions = pronunciation.enriched_instructions(text, language, hints)
+        if pronunciation_guidance:
+            instructions += ('\nAdditional pronunciation guidance for the supplied entry follows. '
+                'Apply it to pronunciation only; do not speak the guidance or add commentary.\n'
+                + pronunciation_guidance + '\nSay only the supplied entry, once, in the target language.')
+            report['pronunciation_guidance'] = pronunciation_guidance
+            report['instructions_version'] += '+manual-guidance-1'
         report['instructions'] = instructions
         engine = OpenAITTSEngine(client=client, model=model, require_language_instructions=True)
         with tempfile.TemporaryDirectory(prefix='community-tts-') as temporary:

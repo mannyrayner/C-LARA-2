@@ -122,6 +122,20 @@ class GoogleWordAudioTests(TestCase):
         self.assertEqual(google.call_args.kwargs['selected_voice'],'fr-FR-Wavenet-F')
         self.assertEqual(openai.call_count,1)
 
+    def test_manual_openai_guidance_is_not_offered_or_sent_for_google_words(self):
+        entry = self.seed('four', 'oven')
+        url = reverse('community_dictionary:audio-start', args=[self.dictionary.pk, entry.pk])
+        self.client.force_login(self.owner)
+        page = self.client.get(url)
+        self.assertNotContains(page, 'name="pronunciation_guidance"')
+        with patch.object(google_tts, 'synthesize', return_value=((carrier_wave(), 'audio/wav', '.wav'), 3.2)) as speech:
+            response = self.client.post(url, {'submission_id': uuid.uuid4(), 'voice': 'marin',
+                'source_text_id': entry.current_text_id, 'source_text_version': entry.text_version,
+                'pronunciation_guidance': 'OpenAI-only guidance', 'ai_consent': 'on'})
+        self.assertEqual(response.status_code, 302)
+        speech.assert_called_once()
+        self.assertNotIn('pronunciation_guidance', speech.call_args.kwargs)
+
     def test_settings_requires_owner_admin_and_explicit_consent(self):
         url=reverse('community_dictionary:word-audio-settings',args=[self.dictionary.pk])
         with patch.object(google_tts,'check_access') as check:
