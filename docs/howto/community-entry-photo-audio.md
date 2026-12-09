@@ -109,6 +109,15 @@ or relabelled as different speech.
   28 September lists $12/million output audio tokens and $0.60/million input text
   tokens; the provider invoice is authoritative. Usage records leave token
   counters at zero instead of inventing measured usage.
+- On **Create spoken audio**, optional **Pronunciation guidance** lets a contributor
+  correct a sound, stress pattern, name or symbol reading (for example, read `&`
+  as Swedish `och`). The exact entry wording remains the speech input. Guidance is
+  passed separately to OpenAI as instructions and retained with the private preview
+  and saved synthetic recording provenance. It is not intended to be spoken.
+  Generation alone leaves existing recordings in place; listen before saving a
+  replacement. Guidance is per attempt, does not guarantee pronunciation, and is
+  unavailable for configured Google word voices. It uses the normal paid request,
+  consent, quota and one bounded silent-output retry.
 - `C_LARA_COMMUNITY_TTS_DAILY_LIMIT` defaults to 200 attempts per rolling 24 hours,
   independently per user across dictionaries and per dictionary across users.
   Failed/discarded attempts count. This is separate from the existing photo limit.

@@ -119,7 +119,10 @@ class AudioGenerateForm(forms.Form):
     source_text_id = forms.IntegerField(widget=forms.HiddenInput)
     source_text_version = forms.IntegerField(widget=forms.HiddenInput)
     voice = forms.ChoiceField(choices=VOICE_CHOICES, label=_('Voice'), help_text=_('Your selection is remembered for this dictionary. Generate a preview to hear it before saving. Choosing another voice and generating again is a new paid request.'))
-    ai_consent = forms.BooleanField(label=_('I have permission to send this wording, language and available meaning to OpenAI for audio and pronunciation guidance, including one retry for silent audio, at the costs shown above.'))
+    pronunciation_guidance = forms.CharField(required=False, max_length=1000,
+        widget=forms.Textarea(attrs={'rows': 3}), label=_('Pronunciation guidance (optional)'),
+        help_text=_('Help the voice with sounds, stress or names, or explain how to read a symbol. These instructions are sent to OpenAI but should not be spoken. The displayed wording stays unchanged. Listen to the new preview before using it.'))
+    ai_consent = forms.BooleanField(label=_('I have permission to send this wording, language, available meaning and any pronunciation guidance to OpenAI for audio, including one retry for silent audio, at the costs shown above.'))
 
 
 class AudioSaveForm(forms.Form):

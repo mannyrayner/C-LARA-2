@@ -38,6 +38,9 @@ def finish(study, api_key):
     prepared, duration = None, None
     policy = study.synthesis.get('word_audio_policy', {})
     report = {'word_audio_policy': policy} if policy else {}
+    guidance = study.synthesis.get('pronunciation_guidance', '')
+    if guidance:
+        report['pronunciation_guidance'] = guidance
 
     def still_allowed():
         current = AudioStudy.objects.select_related('entry', 'dictionary', 'user').get(pk=study.pk)
@@ -53,7 +56,8 @@ def finish(study, api_key):
             expected=policy, language=study.language_code,
             model=study.model, voice=study.voice, api_key=api_key, meaning=study.source_meaning,
             meaning_language=study.dictionary.explanation_language, report=report, before_request=still_allowed,
-            speech_kind='sentence' if study.entry.entry_type == 'sentence' else 'entry')
+            speech_kind='sentence' if study.entry.entry_type == 'sentence' else 'entry',
+            **({'pronunciation_guidance': guidance} if guidance else {}))
     except Exception as exc:
         code = tts.record_failure(report, exc)
         logger.warning('Audio study %s failed (%s; stage=%s; reason=%s)',
@@ -123,6 +127,7 @@ def start(request, pk, entry_id):
         form.initial['voice'] = policy['voice']
     if policy:
         from django.forms import HiddenInput
+        form.fields.pop('pronunciation_guidance', None)
         form.fields['voice'].widget = HiddenInput()
         form.fields['ai_consent'].label = gettext('I have permission to send this wording to Google and approve the costs shown above.')
     if request.method == 'POST' and not setup_error and form.is_valid():
@@ -151,7 +156,8 @@ def start(request, pk, entry_id):
                 expires_at=timezone.now()+timedelta(days=1), source_text=target.word,
                 source_text_id=target.current_text_id, source_text_version=target.text_version,
                 language=dictionary.language, language_code=code, model=policy.get('model',policy.get('voice',tts.MODEL)), voice=policy.get('voice',form.cleaned_data['voice']),
-                personal_key=personal, synthesis={'word_audio_policy':policy} if policy else {},
+                personal_key=personal, synthesis=({'word_audio_policy': policy} if policy else
+                    {'pronunciation_guidance': form.cleaned_data.get('pronunciation_guidance', '')}),
                 source_meaning=target.meaning if target.entry_type != 'sentence' and pronunciation.homographs(target.word, code) and target.current_meaning_id else '',
                 source_meaning_id=target.current_meaning_id if target.entry_type != 'sentence' and pronunciation.homographs(target.word, code) else None)
             if not policy:

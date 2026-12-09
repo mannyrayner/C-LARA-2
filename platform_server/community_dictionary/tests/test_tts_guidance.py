@@ -101,6 +101,39 @@ class GuidanceTests(SimpleTestCase):
                 coach.assert_not_called()
                 self.assertEqual(speech.call_count, 1)
 
+    def test_manual_guidance_is_separate_from_exact_spoken_input_and_is_billed(self):
+        hint = 'Läs tecknet & som det svenska ordet och.'
+        with provider() as (coach, speech, _):
+            report = {}
+            self.call('Harald & Harald', 'sv', pronunciation_guidance=hint, report=report)
+        self.assertEqual(speech.call_args.kwargs['input'], 'Harald & Harald')
+        self.assertIn(hint, speech.call_args.kwargs['instructions'])
+        self.assertEqual(report['pronunciation_guidance'], hint)
+        self.assertTrue(report['instructions_version'].endswith('+manual-guidance-1'))
+        self.assertEqual(Decimal(report['speech_cost_usd']),
+            tts.estimate_cost('Harald & Harald' + report['instructions'], .1))
+
+    def test_manual_guidance_follows_automatic_coaching_and_reaches_quiet_retry(self):
+        hint = 'Betona första stavelsen.'
+        with provider([quiet(12), media_tests.speech_fixture()[0][0]]) as (coach, speech, _):
+            report = {}
+            self.call('bad', 'sv', pronunciation_guidance=hint, report=report)
+        self.assertEqual(coach.call_count, 1)
+        self.assertEqual(speech.call_count, 2)
+        for request in speech.call_args_list:
+            self.assertEqual(request.kwargs['input'], 'bad')
+            instructions = request.kwargs['instructions']
+            self.assertGreater(instructions.index(hint), instructions.index('animal domestique'))
+        self.assertEqual(speech.call_args_list[0], speech.call_args_list[1])
+
+    def test_invalid_manual_guidance_stops_before_any_provider_request(self):
+        for hint in [None, ['hint'], 'x' * 1001]:
+            with self.subTest(hint_type=type(hint).__name__), provider() as (coach, speech, factory):
+                with self.assertRaises(ValueError): self.call(pronunciation_guidance=hint)
+                factory.assert_not_called()
+                coach.assert_not_called()
+                speech.assert_not_called()
+
     def test_quiet_result_retried_once_without_repeating_guidance(self):
         with provider([quiet(12), media_tests.speech_fixture()[0][0]]) as (coach, speech, _):
             report = {}; gate = Mock()
