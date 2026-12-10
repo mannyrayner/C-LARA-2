@@ -14,9 +14,14 @@ from . import writing_views, guided_views, form_jobs, homograph_experiments, aud
 from . import improve_views
 from . import lemma_image_views
 from . import reading_views
+from . import statistics_views
 
 app_name = 'community_dictionary'
 urlpatterns = [
+    path('overheads/', statistics_views.manage_overheads, name='resource-overheads'),
+    path('<int:pk>/information/', statistics_views.information, name='resource-information'),
+    path('<int:pk>/information/visibility/', statistics_views.visibility, name='resource-information-visibility'),
+    path('browse/<int:pk>/information/', statistics_views.public_information, name='public-resource-information'),
     path('<int:pk>/reading-sequences/', reading_views.overview, name='reading-sequences'),
     path('<int:pk>/reading-sequences/new/', reading_views.edit, name='reading-sequence-new'),
     path('<int:pk>/reading-sequences/<int:sequence_id>/', reading_views.edit, name='reading-sequence-edit'),

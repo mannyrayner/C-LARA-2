@@ -2,6 +2,7 @@
 {% block title %}{% translate "Settings" %}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate "Settings" %}</h1>
+<section class="panel"><h2>{% translate "Resource information" %}</h2><p>{% translate "Dates and estimated costs are private to owners and co-owners by default. Sharing them does not change dictionary access." %}</p>{% if owner %}<p><a href="{% url 'community_dictionary:resource-information' dictionary.pk %}">{% translate "View information and sharing settings" %}</a></p>{% endif %}</section>
 <section class="panel"><h2>{% translate "Presentation" %}</h2><p>{% translate dictionary.get_presentation_mode_display %}</p><p>{% translate "Changing presentation keeps all existing content. Full dictionary restores sentence browsing and tools." %}</p>{% if owner %}<a href="#id_presentation_mode">{% translate "Change presentation" %}</a>{% endif %}</section>
 {% if not owner %}<section class="panel" id="sharing-summary"><h2>{% translate "Sharing settings" %}</h2>
 <p>{% translate "Only owners and co-owners can change discoverability and public browsing. Ask an owner or co-owner to change these settings." %}</p>
