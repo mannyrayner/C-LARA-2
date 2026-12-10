@@ -1,0 +1,25 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{% translate "Resource information" %}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate "Resource information" %}</h1>
+<p>{% if dictionary.statistics_public %}{% translate "Shared with people who can view this dictionary." %}{% else %}{% translate "Visible only to owners and co-owners." %}{% endif %}</p>
+<section class="panel"><h2>{% translate "Dates" %}</h2>
+<dl><dt>{% translate "Started" %}</dt><dd><time datetime="{{ information.started|date:'c' }}">{{ information.started|date:'j F Y, H:i T' }}</time></dd>
+<dt>{% translate "Most recent content update" %}</dt><dd>{% if information.updated %}<time datetime="{{ information.updated|date:'c' }}">{{ information.updated|date:'j F Y, H:i T' }}</time>{% else %}{% translate "No recorded content update yet" %}{% endif %}</dd></dl>
+<p class="help">{% translate "Content history is used where available. Imported content may use its recorded creation time. Viewing this page or changing accounting settings does not change these dates." %}</p></section>
+<section class="panel"><h2>{% translate "Estimated costs (USD)" %}</h2>
+<dl><dt>{% translate "Recorded API spend" %}</dt><dd data-statistic="api">USD {{ information.recorded.amount|floatformat:4 }}</dd>
+<dt>{% translate "Allocated overhead" %}</dt><dd data-statistic="overhead">{% if information.overhead.configured %}USD {{ information.overhead.amount|floatformat:4 }}{% else %}{% if information.overhead_unavailable %}{% translate "Temporarily unavailable" %}{% else %}{% translate "Not configured" %}{% endif %}{% endif %}</dd>
+<dt>{% translate "Combined recorded estimate" %}</dt><dd data-statistic="combined">USD {{ information.combined|floatformat:4 }}{% if not information.overhead.configured or information.overhead.unconfigured or information.recorded.missing %} — {% translate "incomplete" %}{% endif %}</dd></dl>
+<p class="help">{% translate "This is an estimate from retained API receipts, including recorded failed and discarded attempts. Provider invoices are authoritative. Historical processing with no retained receipt is not included; a missing cost does not mean a free request. Credit top-ups and balances are not added as costs." %}</p>
+{% if information.recorded.missing %}<p>{% blocktranslate with count=information.recorded.missing %}Requests or stages with an unconfirmed cost: {{ count }}.{% endblocktranslate %}</p>{% endif %}
+{% if information.overhead.unconfigured %}<p>{% translate "Some production months have no overhead schedule. The combined figure includes only the configured months." %}</p>{% endif %}
+<p>{% translate "Each month's C-LARA overhead is shared in proportion to new accepted cards: this resource's cards divided by all Community Dictionaries' cards. Each entry counts once at its first accepted wording, including multiword entries and later withdrawals. Personal collections do not add duplicate cards. Current-month amounts are provisional; a month with no new cards leaves its overhead unallocated." %}</p>
+{% if information.overhead.rows %}<div style="overflow-x:auto"><table><caption>{% translate "Monthly overhead allocation" %}</caption><thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col">{% translate "New cards" %}</th><th scope="col">{% translate "Share (USD)" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead><tbody>
+{% for row in information.overhead.rows %}<tr><th scope="row">{{ row.month }}</th><td>{{ row.cards }}</td><td>{% if row.configured %}{{ row.amount|floatformat:4 }}{% else %}{% translate "Not configured" %}{% endif %}</td><td>{% if row.provisional %}{% translate "Provisional" %}{% endif %}{% if row.approximate %} {% translate "Historical acceptance date approximate" %}{% endif %}{% if row.unallocated %} {% translate "No output; overhead unallocated" %}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>
+{% if visibility_form %}<section class="panel"><h2>{% translate "Who can see this information?" %}</h2>
+<form method="post" action="{% url 'community_dictionary:resource-information-visibility' dictionary.pk %}">{% csrf_token %}{{ visibility_form.as_p }}<button>{% translate "Save information visibility" %}</button></form>
+<p><a href="{% url 'community_dictionary:settings' dictionary.pk %}">{% translate "Dictionary settings" %}</a></p></section>{% endif %}
+{% if request.user.is_staff and not public_browsing %}<p><a href="{% url 'community_dictionary:resource-overheads' %}">{% translate "Manage monthly overhead estimates" %}</a></p>{% endif %}
+{% endblock %}

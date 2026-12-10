@@ -1,0 +1,8 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{% translate "Monthly overhead estimates" %}{% endblock %}
+{% block content %}<h1>{% translate "Monthly overhead estimates" %}</h1>
+<p>{% translate "Staff only. Enter the part of the subscription and server costs allocated to C-LARA, including applicable tax. Keep the original currencies and a dated USD-per-AUD rate. These estimates change no usage balances, allowances, recordings or dictionary access settings." %}</p>
+<p>{% translate "Each saved month stands on its own; missing months remain unconfigured. The current month is provisional. Saving a correction recalculates allocations and retains the previous inputs in the private accounting history." %}</p>
+<section class="panel"><h2>{% translate "Add or correct a month" %}</h2><form method="post" class="stack">{% csrf_token %}{{ form.as_p }}<button>{% translate "Save monthly estimate" %}</button></form></section>
+<section class="panel"><h2>{% translate "Configured months" %}</h2><p>{% blocktranslate with revision=schedule_revision %}Schedule revision {{ revision }}{% endblocktranslate %}</p>
+{% for row in overhead_rows %}<article><h3><a href="?month={{ row.month }}">{{ row.month }}</a></h3><p>Pro: USD {{ row.pro_usd }}; AWS: AUD {{ row.aws_aud }}; USD/AUD: {{ row.usd_per_aud }}. {% translate "Estimated pool" %}: USD {{ row.pool|floatformat:4 }}.</p><p>{{ row.rate_date }} — {{ row.rate_source }}</p></article>{% empty %}<p>{% translate "No monthly estimates configured." %}</p>{% endfor %}</section>{% endblock %}
