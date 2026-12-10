@@ -32,7 +32,7 @@ jobs:
       - run: pip install -r requirements.txt "psycopg[binary]"
       - name: Real row-lock races with mocked picture providers
         working-directory: platform_server
-        run: python manage.py test community_dictionary.tests.test_image_capacity community_dictionary.tests.test_simple_migration --noinput
+        run: python manage.py test community_dictionary.tests.test_image_capacity community_dictionary.tests.test_simple_migration community_dictionary.tests.test_statistics_migration --noinput
 
   simple-presentation-browser:
     runs-on: ubuntu-24.04
