@@ -12,6 +12,7 @@ from .voices import DEFAULT_VOICE, VOICE_CHOICES
 
 
 class Dictionary(models.Model):
+    statistics_public = models.BooleanField(default=False, db_default=False)
     presentation_mode = models.CharField(max_length=8, default="full", db_default="full", choices=[("full", "Full dictionary"), ("simple", "Simple dictionary")])
 
     @property
