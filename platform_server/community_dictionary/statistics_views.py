@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from . import overheads, public_browsing, resource_statistics
+from . import cost_records, overheads, public_browsing, resource_statistics
 from .models import Dictionary
 from .permissions import get_dictionary, is_owner, require_owner
 from .public_views import context as public_context, visitor_page
@@ -36,6 +36,48 @@ class OverheadForm(forms.Form):
         label=gettext_lazy('USD per AUD'))
     rate_date = forms.DateField(label=gettext_lazy('Exchange-rate date'), widget=forms.DateInput(attrs={'type': 'date'}))
     rate_source = forms.CharField(max_length=300, label=gettext_lazy('Exchange-rate source'))
+
+
+class ReconciliationForm(forms.Form):
+    previous = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    mode = forms.ChoiceField(label=gettext_lazy('Historical cost status'), choices=[
+        ('unavailable', gettext_lazy('Cost not available')),
+        ('estimate', gettext_lazy('Reconstructed historical estimate'))])
+    value = forms.DecimalField(required=False, min_value=0, max_value=1000000,
+        decimal_places=6, label=gettext_lazy('Historical API estimate (USD)'))
+    through = forms.DateTimeField(label=gettext_lazy('Requests started through (UTC)'),
+        help_text=gettext_lazy('Use an ISO date and time with +00:00. The estimate replaces recorded costs for this covered period; later requests are added once.'))
+    source = forms.CharField(max_length=160, label=gettext_lazy('Source and limitations'),
+        widget=forms.Textarea(attrs={'rows': 3}),
+        help_text=gettext_lazy('Shown to the same viewers as resource information. Do not enter private account details.'))
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def reconcile_costs(request, pk):
+    if not request.user.is_active or not request.user.is_staff:
+        raise Http404
+    dictionary = get_dictionary(request.user, pk)
+    current = cost_records.reconciliation(dictionary)
+    initial = {'previous': current['id'] if current else 0, 'mode': 'unavailable',
+        'through': timezone.now().isoformat()}
+    if current:
+        initial.update(current)
+        initial.update(previous=current['id'], value=current.get('amount'))
+    form = ReconciliationForm(request.POST if request.method == 'POST' else None, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        data = form.cleaned_data
+        try:
+            cost_records.reconcile(dictionary, request.user, previous=data['previous'], mode=data['mode'],
+                value=data['value'], through=data['through'], source=data['source'])
+        except (ValueError, cost_records.Conflict) as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, _('Historical cost reconciliation saved.'))
+            return redirect('community_dictionary:resource-information', pk=pk)
+    return render(request, 'community_dictionary/resource_reconciliation.html', {
+        'dictionary': dictionary, 'form': form, 'current': current},
+        status=400 if request.method == 'POST' else 200)
 
 
 @login_required
