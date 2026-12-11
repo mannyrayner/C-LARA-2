@@ -7,6 +7,7 @@ from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from PIL import Image
 
@@ -75,6 +76,12 @@ def prepare(user):
                         lemma_images.current(shared) and shared.image_id != first.selected_image_id and
                         first.contributions.filter(pk=shared.image_id, kind='image', status='accepted').exists() and
                         first.contributions.filter(pk=first.selected_image_id, kind='image', status='accepted').exists())
+                # Inspect an estimate in staging without granting its synthetic
+                # owner staff permission. No provider request or charge occurs.
+                from . import cost_records
+                if mode == 'simple' and cost_records.reconciliation(dictionary) is None:
+                    cost_records.reconcile(dictionary, user, previous=0, mode='estimate', value='12.50',
+                        through=timezone.now(), source='Synthetic staging estimate for presentation review; not real expenditure.')
                 result[mode] = {'dictionary_url': reverse('community_dictionary:dictionary', args=[dictionary.pk]),
                     'public_url': reverse('community_dictionary:public-dictionary', args=[dictionary.pk]),
                     'entry_url': reverse('community_dictionary:entry', args=[dictionary.pk, entries[0].pk]),

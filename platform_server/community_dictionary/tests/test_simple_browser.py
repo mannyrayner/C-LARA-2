@@ -35,6 +35,7 @@ class SimpleBrowserTests(StaticLiveServerTestCase):
         self.owner.is_staff = True; self.owner.save()
         dictionary = Dictionary.objects.get(name='Staging presentation review: simple')
         Event.objects.filter(dictionary=dictionary, action=COVERAGE).delete()
+        Event.objects.filter(dictionary=dictionary, action='accounting_reconciliation').delete()
         dictionary.statistics_public = True; dictionary.save()
         def url(name):
             return self.live_server_url + reverse('community_dictionary:' + name, args=[dictionary.pk])
