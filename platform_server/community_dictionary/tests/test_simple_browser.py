@@ -12,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from community_dictionary.models import Dictionary, Entry, Contribution
 from community_dictionary.simple_staging_fixture import prepare
@@ -26,6 +27,51 @@ class SimpleBrowserTests(StaticLiveServerTestCase):
         self.config.enable(); self.addCleanup(self.config.disable)
         self.owner = get_user_model().objects.create_user('staging-owner', password='disposable-browser-fixture')
         self.fixtures = prepare(self.owner)['fixtures']
+
+    def test_mobile_historical_cost_correction_and_public_unavailable_state(self):
+        from playwright.sync_api import sync_playwright, expect
+        from community_dictionary.models import Event
+        from community_dictionary.cost_records import COVERAGE
+        self.owner.is_staff = True; self.owner.save()
+        dictionary = Dictionary.objects.get(name='Staging presentation review: simple')
+        Event.objects.filter(dictionary=dictionary, action=COVERAGE).delete()
+        Event.objects.filter(dictionary=dictionary, action='accounting_reconciliation').delete()
+        dictionary.statistics_public = True; dictionary.save()
+        def url(name):
+            return self.live_server_url + reverse('community_dictionary:' + name, args=[dictionary.pk])
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_context(viewport={'width':390,'height':844}).new_page()
+                page.goto(self.live_server_url + reverse('community_dictionary:login'))
+                page.locator('[name="username"]').fill('staging-owner')
+                page.locator('[name="password"]').fill('disposable-browser-fixture')
+                page.get_by_role('button', name='Log in', exact=True).click()
+                page.goto(url('resource-information'))
+                expect(page.locator('[data-statistic="api"]')).to_have_text('Cost not available')
+                page.get_by_role('link', name='Reconcile historical costs', exact=True).click()
+                page.get_by_label('Historical cost status').select_option('estimate')
+                page.get_by_label('Historical API estimate (USD)').fill('111.3093')
+                page.get_by_label('Requests started through (UTC)').fill(timezone.now().isoformat())
+                page.get_by_label('Source and limitations').fill('Synthetic tranche record; approximate, not an invoice.')
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                page.get_by_role('button', name='Save historical reconciliation', exact=True).click()
+                expect(page.locator('[data-statistic="api"]')).to_have_text('Approximately USD 111.31')
+                visitor = browser.new_context(viewport={'width':390,'height':844}).new_page()
+                visitor.goto(url('public-resource-information'))
+                expect(visitor.get_by_text('Reconstructed API estimate', exact=True)).to_have_count(1)
+                expect(visitor.get_by_role('link', name='Reconcile historical costs', exact=True)).to_have_count(0)
+                self.assertTrue(visitor.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                page.goto(url('resource-reconciliation'))
+                page.get_by_label('Historical cost status').select_option('unavailable')
+                page.get_by_label('Requests started through (UTC)').fill(timezone.now().isoformat())
+                page.get_by_label('Source and limitations').fill('Synthetic revision: insufficient evidence for a total.')
+                page.get_by_role('button', name='Save historical reconciliation', exact=True).click()
+                visitor.reload()
+                expect(visitor.locator('[data-statistic="api"]')).to_have_text('Cost not available')
+            finally:
+                browser.close()
+        self.assertEqual(Event.objects.filter(dictionary=dictionary, action='accounting_reconciliation').count(), 2)
 
     def test_mobile_collection_audio_contribution_and_reversible_mode(self):
         from playwright.sync_api import sync_playwright, expect

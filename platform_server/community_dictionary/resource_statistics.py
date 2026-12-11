@@ -34,101 +34,8 @@ def decimal(value):
 
 
 def recorded_spend(dictionary):
-    from projects.models import AIUsageCharge
-    from .capture import charge_request_type
-
-    receipts = []
-    keys = set()
-    for model, family in ((models.AudioStudy, 'tts'), (models.PhotoStudy, 'photo'),
-                          (models.ImageStudy, 'image'), (models.PictureCapture, 'capture')):
-        for row in model.objects.filter(dictionary=dictionary).iterator():
-            receipts.append((family, row))
-            keys.add((family, str(row.pk), row.user_id))
-            if family == 'image':
-                keys.add(('capture', str(row.pk), row.user_id))
-    ports = models.PortItem.objects.filter(
-        Q(run__port__destination=dictionary) |
-        Q(run__port__source=dictionary, run__port__is_description_batch=True) |
-        Q(run__port__source=dictionary, run__port__is_audio_batch=True)
-    ).select_related('run__port')
-    for row in ports.iterator():
-        receipts.append(('port', row))
-        keys.add(('port', str(row.pk), row.run.port.user_id))
-    charges = defaultdict(list)
-    # Match both receipt identity and payer, never guess the dictionary from a note.
-    key_list, seen = list(keys), set()
-    for offset in range(0, len(key_list), 80):
-        query = Q(pk__in=[])
-        for family, pk, user in key_list[offset:offset + 80]:
-            query |= Q(request_type__startswith=f'{family}:{pk}', user_id=user)
-        for row in AIUsageCharge.objects.filter(query).only('request_type', 'user_id', 'cost_usd').iterator():
-            parts = row.request_type.split(':', 2)
-            if row.pk not in seen and len(parts) >= 2 and (parts[0], parts[1], row.user_id) in keys:
-                seen.add(row.pk)
-                charges[(parts[0], parts[1], row.user_id)].append(row)
-    total, missing, attempts = ZERO, 0, 0
-
-    def add(cost):
-        nonlocal total, missing, attempts
-        attempts += 1
-        value = decimal(cost)
-        if value is None:
-            missing += 1
-        else:
-            total += value
-
-    for family, row in receipts:
-        user = row.run.port.user_id if family == 'port' else row.user_id
-        mirror = charges[(family, str(row.pk), user)]
-        if family in {'tts', 'photo', 'image'}:
-            meta = row.usage.get('lemma_picture') if family == 'image' else None
-            meta = meta if isinstance(meta, dict) else None
-            if meta is not None:
-                for stage in ('planning', 'image'):
-                    if meta.get(stage + '_started'):
-                        value = meta.get(stage + '_cost')
-                        stage_mirror = (charges[('capture', str(row.pk), user)]
-                                        if stage == 'planning' else mirror)
-                        add(value if value is not None else (
-                            sum((c.cost_usd for c in stage_mirror), ZERO) if stage_mirror else None))
-            elif row.cost_usd is not None or mirror:
-                add(row.cost_usd if row.cost_usd is not None else sum((c.cost_usd for c in mirror), ZERO))
-            elif row.status not in {'waiting', 'estimate'}:
-                add(None)
-            if family == 'image' and meta is None:
-                planning = charges[('capture', str(row.pk), user)]
-                if planning:
-                    add(sum((c.cost_usd for c in planning), ZERO))
-        elif family == 'capture':
-            used = set()
-            for stage, usage in row.usage.items():
-                if isinstance(usage, dict) and 'cost_usd' in usage:
-                    key = charge_request_type(row, stage)
-                    stage_mirror = [c for c in mirror if c.request_type == key]
-                    used.add(key)
-                    add(usage['cost_usd'] if usage['cost_usd'] is not None else (
-                        sum((c.cost_usd for c in stage_mirror), ZERO) if stage_mirror else None))
-            for speech in row.speech.all():
-                key = charge_request_type(row, f'speech:{speech.pk}')
-                stage_mirror = [c for c in mirror if c.request_type == key]
-                used.add(key)
-                costs = [decimal(speech.report.get(key)) for key in ('guidance_cost_usd', 'speech_cost_usd')
-                         if key in speech.report]
-                value = sum(costs, ZERO) if costs and all(v is not None for v in costs) else None
-                if value is not None or stage_mirror or speech.status not in {'waiting', 'discarded'}:
-                    add(value if value is not None else (
-                        sum((c.cost_usd for c in stage_mirror), ZERO) if stage_mirror else None))
-            for charge in mirror:
-                if charge.request_type not in used:
-                    add(charge.cost_usd)
-        elif family == 'port':
-            for stage, field in (('text', 'translation_cost'), ('audio', 'audio_cost')):
-                stage_mirror = [c for c in mirror if c.request_type.startswith(f'port:{row.pk}:{stage}')]
-                value = sum((c.cost_usd for c in stage_mirror), ZERO) if stage_mirror else getattr(row, field)
-                if value or stage_mirror:
-                    add(value)
-            missing += bool(row.uncertain_cost)
-    return {'amount': total, 'missing': missing, 'attempts': attempts}
+    from .cost_records import receipt_summary
+    return receipt_summary(dictionary)
 
 
 def card_history():
@@ -196,7 +103,9 @@ def allocation(dictionary, schedule, *, now=None):
 
 
 def information(dictionary):
-    spend = recorded_spend(dictionary)
+    from . import cost_records
+    api = cost_records.api_information(dictionary)
+    spend = api['known']
     latest = models.Event.objects.filter(dictionary=dictionary, action__in=CONTENT_ACTIONS).aggregate(at=Max('created_at'))['at']
     # Imported content may have no event history. Page views and accounting changes
     # are not included, so opening this page cannot advance the timestamp.
@@ -209,6 +118,8 @@ def information(dictionary):
     except overheads.Unavailable:
         unavailable = True
         allocated = {'amount': ZERO, 'rows': [], 'unconfigured': 0, 'configured': False}
-    return {'started': dictionary.created_at, 'updated': updated,
+    combined = (api['amount'] + allocated['amount'] if api['amount'] is not None
+        and allocated['configured'] and not allocated['unconfigured'] and not unavailable else None)
+    return {'started': dictionary.created_at, 'updated': updated, 'api': api,
         'recorded': spend, 'overhead': allocated, 'overhead_unavailable': unavailable,
-        'combined': spend['amount'] + allocated['amount']}
+        'combined': combined}

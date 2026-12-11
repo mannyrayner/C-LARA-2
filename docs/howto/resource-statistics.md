@@ -52,6 +52,41 @@ historical receipts or unconfirmed costs are not treated as free. The UI therefo
 calls the combined number a recorded estimate, not an invoice total. Exported
 content alone does not reconstruct missing historical processing receipts.
 
+### Durable costs and historical reconciliation
+
+New dictionaries receive an accounting coverage marker. Provider workflow saves,
+charge observations and draft deletion preserve minimal per-operation monetary
+receipts in the existing database audit table. No prompts, words, recordings or
+credentials are copied into these receipts. An operation's later cumulative
+observations replace its earlier observations; credit mirrors and receipt copies
+are never added twice. Unknown provider usage and unfinished requests prevent a
+complete total. Expiring or withdrawing a draft does not erase its spending.
+This uses the existing schema; no additional migration is required.
+
+Accounting audit events have no entry link and are excluded from ordinary
+dictionary exports and contribution histories. Database backups retain them.
+Reading resource information never writes receipts or calls a provider. Legacy
+receipts still supply supporting subtotals, but an old resource without complete
+coverage displays **Cost not available**, rather than presenting its surviving
+subtotal as a total. A genuinely new, fully tracked resource may show zero before
+any requests. Work performed outside C-LARA needs a separately documented estimate.
+
+Staff with dictionary access can choose **Reconcile historical costs**. An estimate
+must state its USD amount, source/limitations and cutoff for request start times.
+It replaces costs covered by that period; known later requests are added once.
+It does not add the surviving historical subtotal a second time. Choose unavailable
+if no defensible estimate exists. Corrections append new records with the actor,
+timestamp and previous revision; stale forms are refused. They do not alter credit
+balances, provider invoices, generation allowances, content timestamps or access.
+Source text is public when the dictionary's resource information is shared, so it
+must not contain private account details. Reconstructed amounts remain estimates
+and must not be relabelled as verified provider invoices.
+
+The combined figure is withheld if either the API total or required overhead is
+unavailable. The overhead figure is explicitly the resource's allocation from the
+**full configured monthly pool**, including the current month, rather than a
+day-by-day accrual or an additional API bill. Current-month allocation is provisional.
+
 The overhead schedule is stored under the private persistent media root at
 `_statistics/overheads.json`, outside source releases and all contribution-media
 routes. Writes use a process lock, an expected revision, atomic replacement and

@@ -21,6 +21,7 @@ urlpatterns = [
     path('overheads/', statistics_views.manage_overheads, name='resource-overheads'),
     path('<int:pk>/information/', statistics_views.information, name='resource-information'),
     path('<int:pk>/information/visibility/', statistics_views.visibility, name='resource-information-visibility'),
+    path('<int:pk>/information/reconcile/', statistics_views.reconcile_costs, name='resource-reconciliation'),
     path('browse/<int:pk>/information/', statistics_views.public_information, name='public-resource-information'),
     path('<int:pk>/reading-sequences/', reading_views.overview, name='reading-sequences'),
     path('<int:pk>/reading-sequences/new/', reading_views.edit, name='reading-sequence-new'),
