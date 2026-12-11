@@ -4,6 +4,7 @@
 <p>{{ dictionary.name }}</p>
 <p>{% translate "Staff only. Preserve the evidence and its limitations. A historical estimate replaces costs for requests started through its cutoff; it is not added to the existing subtotal for that period. Later recorded requests are added once. No credits, invoices, content or allowances are changed." %}</p>
 <p>{% translate "Corrections append a new audit record. Earlier values remain preserved. Choose Cost not available when no defensible estimate exists. This does not erase known charges." %}</p>
+<p>{% translate "Recent active requests must finish first. Old interrupted requests may be covered by a historical estimate. If their covered receipts later change, the total becomes unavailable until reviewed again." %}</p>
 <form method="post" class="stack">{% csrf_token %}{{ form.as_p }}<button>{% translate "Save historical reconciliation" %}</button></form>
 <p><a href="{% url 'community_dictionary:resource-information' dictionary.pk %}">{% translate "Back to resource information" %}</a></p>
 {% endblock %}

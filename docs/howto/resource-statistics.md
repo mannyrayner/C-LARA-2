@@ -82,6 +82,13 @@ Source text is public when the dictionary's resource information is shared, so i
 must not contain private account details. Reconstructed amounts remain estimates
 and must not be relabelled as verified provider invoices.
 
+Recent active requests block reconciliation. Old interrupted processing states
+may remain retained long after a worker's 15-minute recovery window; their draft
+retention dates do not establish live provider activity. A reconciliation binds a
+fingerprint of its covered receipts. If a late result or changed cost appears in
+that period, the estimate's total becomes unavailable until staff review it again.
+Identical receipt copies and draft expiry do not invalidate the reconstruction.
+
 The combined figure is withheld if either the API total or required overhead is
 unavailable. The overhead figure is explicitly the resource's allocation from the
 **full configured monthly pool**, including the current month, rather than a

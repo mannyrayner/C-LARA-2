@@ -103,6 +103,37 @@ class DurableCostTests(TransactionTestCase):
         self.assertEqual(Event.objects.filter(action=costs.RECONCILIATION).count(), 2)
         self.assertIsNone(costs.api_information(self.dictionary)['amount'])
 
+    def test_recent_active_request_refuses_reconciliation(self):
+        AudioStudy.objects.create(dictionary=self.dictionary, user=self.owner,
+            status='processing', expires_at=timezone.now() + timedelta(days=1),
+            source_text_version=1, source_text_id=1)
+        with self.assertRaises(costs.Conflict):
+            costs.reconcile(self.dictionary, self.owner, previous=0, mode='estimate',
+                value='1', through=timezone.now(), source='Active work is not historical.')
+        self.assertIsNone(costs.reconciliation(self.dictionary))
+
+    def test_historical_interrupted_request_is_bound_to_its_receipt_snapshot(self):
+        created = timezone.now() - timedelta(days=2)
+        Dictionary.objects.filter(pk=self.dictionary.pk).update(created_at=created)
+        self.dictionary.refresh_from_db()
+        row = AudioStudy.objects.create(dictionary=self.dictionary, user=self.owner,
+            created_at=created + timedelta(hours=1), expires_at=timezone.now() + timedelta(days=10),
+            status='processing', source_text_version=1, source_text_id=1)
+        cutoff = timezone.now() - timedelta(hours=1)
+        record = costs.reconcile(self.dictionary, self.owner, previous=0, mode='estimate',
+            value='111.3093', through=cutoff, source='x' * 160)
+        self.assertLessEqual(len(record.detail), 400)
+        self.assertEqual(costs.api_information(self.dictionary)['amount'], Decimal('111.3093'))
+        row.save()  # An identical observation is not a later charge.
+        self.assertEqual(costs.api_information(self.dictionary)['amount'], Decimal('111.3093'))
+        row.status = 'saved'; row.cost_usd = Decimal('0.02'); row.save()
+        self.assertIsNone(costs.api_information(self.dictionary)['amount'])
+        current = costs.reconciliation(self.dictionary)
+        costs.reconcile(self.dictionary, self.owner, previous=current['id'], mode='estimate',
+            value='111.3293', through=cutoff, source='Reviewed late receipt; estimate revised.')
+        row.delete()  # Expiry preserves the identical final observation.
+        self.assertEqual(costs.api_information(self.dictionary)['amount'], Decimal('111.3293'))
+
     def test_receipts_are_private_in_history_and_dictionary_export(self):
         self.audio(status='saved', cost_usd='0.12')
         self.dictionary.statistics_public = True
