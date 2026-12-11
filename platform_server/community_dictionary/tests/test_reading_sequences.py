@@ -70,6 +70,8 @@ class ReadingSequenceTests(TestCase):
         self.assertEqual(reading.paths(self.dictionary), [])
         self.assertIsNone(reading.navigation(self.dictionary, a))
         self.assertNotContains(self.visitor.get(self.url('public-dictionary')), 'A one-sentence draft')
+        for client, route in [(self.client, 'entry'), (self.visitor, 'public-entry')]:
+            self.assertNotContains(client.get(self.url(route, a.pk)), 'reading_navigation.js')
 
     def test_reader_audio_is_at_the_top_of_the_passage_outside_navigation(self):
         first, second = self.sentence('Opening passage'), self.sentence('Next passage')

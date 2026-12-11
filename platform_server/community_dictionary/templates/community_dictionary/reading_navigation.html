@@ -1,12 +1,12 @@
-{% load i18n %}
+{% load i18n static %}
 {% if reading_navigation %}
 <section class="reading-navigation">
 {% if reading_navigation.label %}<p class="eyebrow" dir="auto">{{ reading_navigation.label }}</p>{% endif %}
 <p class="reading-position">{% blocktranslate with position=reading_navigation.position total=reading_navigation.total %}{{ position }} of {{ total }}{% endblocktranslate %}</p>
-<nav class="reading-controls" aria-label="{% translate 'Reading sequence navigation' %}">
+<nav class="reading-controls" aria-label="{% translate 'Reading sequence navigation' %}"{% if reading_primary %} data-reading-keyboard{% endif %}>
 {% if reading_navigation.first %}<a class="button secondary" href="{{ reading_navigation.first }}">{% translate 'Go to start' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Go to start' %}</button>{% endif %}
-{% if reading_navigation.previous %}<a class="button secondary" href="{{ reading_navigation.previous }}">{% translate 'Previous' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Previous' %}</button>{% endif %}
-{% if reading_navigation.next %}<a class="button secondary" href="{{ reading_navigation.next }}">{% translate 'Next' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Next' %}</button>{% endif %}
+{% if reading_navigation.previous %}<a class="button secondary" href="{{ reading_navigation.previous }}"{% if reading_primary %} aria-keyshortcuts="ArrowLeft"{% endif %}>{% translate 'Previous' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Previous' %}</button>{% endif %}
+{% if reading_navigation.next %}<a class="button secondary" href="{{ reading_navigation.next }}"{% if reading_primary %} aria-keyshortcuts="ArrowRight"{% endif %}>{% translate 'Next' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Next' %}</button>{% endif %}
 {% if reading_navigation.last %}<a class="button secondary" href="{{ reading_navigation.last }}">{% translate 'Go to end' %}</a>{% else %}<button type="button" class="secondary" disabled>{% translate 'Go to end' %}</button>{% endif %}
 </nav>
 {% if reading_primary %}
@@ -17,6 +17,7 @@
   <button type="submit" class="secondary">{% translate 'Go' %}</button>
 </form>
 {% if reading_navigation.jump_error %}<p class="error" id="reading-page-error" role="alert">{{ reading_navigation.jump_error }}</p>{% endif %}
+<script src="{% static 'community_dictionary/reading_navigation.js' %}" defer></script>
 {% endif %}
 </section>
 {% endif %}
