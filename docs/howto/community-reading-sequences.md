@@ -16,6 +16,10 @@ controls at both the top and bottom of the page:
 
 **Go to start · Previous · Next · Go to end**
 
+On a passage page, press **Left Arrow** for **Previous** or **Right Arrow** for
+**Next**. Text fields, the **Go to page** field and audio controls keep their
+usual arrow-key behavior.
+
 Unavailable controls remain visible and disabled at either end. Navigation stays
 within the current sequence and uses the same accepted-content visibility rules
 as public sentence browsing. Archived sentences, withdrawn text and drafts are
