@@ -224,8 +224,8 @@ class ReadingKeyboardBrowserTests(StaticLiveServerTestCase):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             try:
-                for route in ['entry', 'public-entry']:
-                    with self.subTest(route=route), browser.new_context() as context:
+                for route, width in [('entry', 1280), ('public-entry', 390)]:
+                    with self.subTest(route=route), browser.new_context(viewport={'width': width, 'height': 480}) as context:
                         if route == 'entry':
                             context.add_cookies([{'name': settings.SESSION_COOKIE_NAME,
                                 'value': self.client.cookies[settings.SESSION_COOKIE_NAME].value, 'url': self.live_server_url}])
@@ -236,20 +236,29 @@ class ReadingKeyboardBrowserTests(StaticLiveServerTestCase):
                         expect(page.locator('[aria-keyshortcuts="ArrowRight"]')).to_have_count(1)
                         self.assertTrue(arrow_is_unhandled(page.locator('body'), 'ArrowLeft'))
                         page.keyboard.press('ArrowRight')
-                        page.wait_for_url(middle, wait_until='domcontentloaded')
+                        page.wait_for_url(middle + '#reading-passage', wait_until='domcontentloaded')
+                        listen = page.locator('#reading-passage [data-word-listen]')
+                        expect(listen).to_be_visible()
+                        offset = listen.evaluate('''control => {
+                            const nav = document.querySelector('.dictionary-nav');
+                            const headerBottom = getComputedStyle(nav).position === 'sticky' ? nav.getBoundingClientRect().bottom : 0;
+                            return control.getBoundingClientRect().top - headerBottom;
+                        }''')
+                        self.assertGreaterEqual(offset, 0)
+                        self.assertLessEqual(offset, 16)
 
                         for selector in ['#reading-page-number', '.reading-audio audio', '.reading-audio [data-word-listen]']:
                             self.assertTrue(arrow_is_unhandled(page.locator(selector), 'ArrowRight'))
                         for modifier in ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'repeat', 'isComposing']:
                             self.assertTrue(arrow_is_unhandled(page.locator('body'), 'ArrowRight', **{modifier: True}))
                         page.keyboard.press('ArrowRight')
-                        page.wait_for_url(ending, wait_until='domcontentloaded')
+                        page.wait_for_url(ending + '#reading-passage', wait_until='domcontentloaded')
 
                         expect(page.locator('[aria-keyshortcuts="ArrowLeft"]')).to_have_count(1)
                         self.assertTrue(arrow_is_unhandled(page.locator('body'), 'ArrowRight'))
                         page.keyboard.press('ArrowLeft')
-                        page.wait_for_url(middle, wait_until='domcontentloaded')
+                        page.wait_for_url(middle + '#reading-passage', wait_until='domcontentloaded')
                         page.keyboard.press('ArrowLeft')
-                        page.wait_for_url(opening, wait_until='domcontentloaded')
+                        page.wait_for_url(opening + '#reading-passage', wait_until='domcontentloaded')
             finally:
                 browser.close()

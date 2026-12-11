@@ -17,6 +17,16 @@ Use judgment: this is project-level orientation, not a requirement to reread eve
 before a trivial operation. Remember that `project-intentions.md` is human-owned and authoritative,
 whereas `current_state.*` is the project-manager agent's derived assessment.
 
+### Release approvals
+
+When starting or resuming a release in a new conversation, check the agreed scope
+and any applicable standing approvals. Ask up front for any missing approvals in
+one request. Name each action and its destination, including the merge, Staging
+deployment, promotion of the verified build to production, and private journal
+sync when each is in scope. Continue work that can proceed independently. If a
+tool requires a separate approval or the release scope changes, identify the
+specific action that needs approval.
+
 ## Perform the local task
 
 For substantive Community Dictionaries changes, maintain the development study
