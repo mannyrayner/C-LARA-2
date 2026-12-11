@@ -322,6 +322,33 @@ def reconciliation(dictionary):
     return {**data, 'id': event.pk}
 
 
+def covered_fingerprint(observations, through):
+    """Bind a reconstruction to the covered receipts, including unsettled ones.
+
+    Identical durable copies and surviving drafts have the same identity. A later
+    result or state change invalidates the estimate instead of silently absorbing
+    a newly reported charge into an already reconstructed period.
+    """
+    latest = {}
+    for value in observations:
+        if value is None:
+            latest['damaged'] = None
+            continue
+        at = parse_datetime(value.get('at', ''))
+        if at is None or timezone.is_naive(at):
+            latest['damaged'] = None
+        elif at <= through:
+            key = value.get('key') or 'damaged'
+            cost = amount(value.get('amount'))
+            # Durable JSON has a schema version; the read-only serializer does
+            # not. Compare the accounting fields at stored decimal precision.
+            latest[key] = {'key':key, 'at':at.isoformat(),
+                'state':value.get('state'), 'provider':value.get('provider'),
+                'amount':str(cost.normalize()) if cost is not None else None}
+    content = json.dumps(latest, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
 @transaction.atomic
 def reconcile(dictionary, actor, *, previous, mode, value, through, source):
     models.Dictionary.objects.select_for_update().get(pk=dictionary.pk)
@@ -337,26 +364,30 @@ def reconcile(dictionary, actor, *, previous, mode, value, through, source):
         raise ValueError('An estimate needs a valid nonnegative amount.')
     if mode == 'estimate':
         # Do not hide future stages of a request still covered by this cutoff.
-        # Expired historical drafts are unresolved history, not live work.
+        # Retention expiry is not a worker lease. The worker recovery window is
+        # 15 minutes; old interrupted states may be reconstructed, with their
+        # receipt fingerprint ensuring any later result requires fresh review.
+        recent = timezone.now() - timedelta(minutes=15)
         active = {'processing', 'finishing', 'running', 'analysing', 'generating'}
         for model in (models.ImageStudy, models.AudioStudy, models.PhotoStudy, models.PictureCapture):
             if model.objects.filter(dictionary=dictionary, created_at__lte=through,
-                    expires_at__gt=timezone.now(), status__in=active).exists():
+                    created_at__gte=recent, status__in=active).exists():
                 raise Conflict('Wait for active requests to finish before reconciling their period.')
         from django.db.models import Q
         target = (Q(run__port__destination=dictionary) |
             Q(run__port__source=dictionary, run__port__is_description_batch=True) |
             Q(run__port__source=dictionary, run__port__is_audio_batch=True))
         if models.PortItem.objects.filter(target, started_at__lte=through,
-                run__expires_at__gt=timezone.now(), status__in=active).exists() or \
+                started_at__gte=recent, status__in=active).exists() or \
                 models.PortSpeech.objects.filter(target, started_at__lte=through,
-                    run__expires_at__gt=timezone.now(), status='running').exists():
+                    started_at__gte=recent, status='running').exists():
             raise Conflict('Wait for active requests to finish before reconciling their period.')
     # This path already owns the dictionary lock; appending inside the same
     # transaction makes the expected-revision check and correction atomic.
     return append_now(dictionary.pk, actor.pk, RECONCILIATION,
         {'mode': mode, 'amount': str(cost) if cost is not None else None,
-         'through': through.isoformat(), 'source': source.strip(), 'previous': previous})
+         'through': through.isoformat(), 'source': source.strip(), 'previous': previous,
+         'covered': covered_fingerprint(all_observations(dictionary), through)})
 
 
 def api_information(dictionary):
@@ -382,7 +413,9 @@ def api_information(dictionary):
         base = amount(historical.get('amount'))
         if cutoff is not None and timezone.is_aware(cutoff) and base is not None:
             later = receipt_summary(dictionary, after=cutoff, observations=observations)
-            if not later['missing'] and not later['pending']:
+            unchanged = (not historical.get('covered') or historical['covered'] ==
+                covered_fingerprint(observations, cutoff))
+            if unchanged and not later['missing'] and not later['pending']:
                 result.update(amount=base + later['amount'], basis='estimate')
     elif not historical and complete and not known['missing'] and not known['pending']:
         result.update(amount=known['amount'], basis='recorded')
