@@ -16,7 +16,11 @@ def dictionary_created(sender, instance, created, raw=False, **kwargs):
 def receipt_changed(sender, instance, raw=False, origin=None, **kwargs):
     if raw or isinstance(origin, models.Dictionary) or getattr(origin, 'model', None) is models.Dictionary:
         return
-    cost_records.observe(instance)
+    # Use the stored DecimalField precision, not an unrounded in-memory value
+    # left on the instance after save. Charge mirrors use that same precision.
+    current = sender.objects.filter(pk=instance.pk).first()
+    if current is not None:
+        cost_records.observe(current)
 
 
 for model in (models.AudioStudy, models.PhotoStudy, models.ImageStudy, models.PictureCapture,

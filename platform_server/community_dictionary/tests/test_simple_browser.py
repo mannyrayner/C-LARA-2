@@ -56,7 +56,7 @@ class SimpleBrowserTests(StaticLiveServerTestCase):
                 page.get_by_label('Source and limitations').fill('Synthetic tranche record; approximate, not an invoice.')
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                 page.get_by_role('button', name='Save historical reconciliation', exact=True).click()
-                expect(page.locator('[data-statistic="api"]')).to_have_text('USD 111.3093')
+                expect(page.locator('[data-statistic="api"]')).to_have_text('Approximately USD 111.31')
                 visitor = browser.new_context(viewport={'width':390,'height':844}).new_page()
                 visitor.goto(url('public-resource-information'))
                 expect(visitor.get_by_text('Reconstructed API estimate', exact=True)).to_have_count(1)

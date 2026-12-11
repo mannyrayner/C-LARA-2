@@ -93,6 +93,15 @@ def observe(row):
         parent = models.PortItem.objects.filter(pk=row.item_id).first()
         if parent:
             observe(parent)
+            if parent.run.port.target_id is not None and row.started_at:
+                key = f'port:{parent.pk}:speech:{row.pk}:flow'
+                state = ('pending' if row.status == 'running' else
+                    'unavailable' if row.status == 'failed' and not row.report else 'recorded')
+                append(parent.run.port.target_id, parent.run.port.user_id,
+                    PREFIX + 'r' + hashlib.sha256(key.encode()).hexdigest()[:28],
+                    {'key':key, 'at':row.started_at.isoformat(), 'state':state,
+                     'amount':'0' if state == 'recorded' else None,
+                     'provider':row.report.get('provider', 'openai')})
         return
     family = {models.ImageStudy: 'image', models.AudioStudy: 'tts', models.PhotoStudy: 'photo',
               models.PictureCapture: 'capture', models.PortItem: 'port'}.get(type(row))
@@ -187,7 +196,7 @@ def observe(row):
             if value is not None or speech.status not in {'waiting', 'discarded'}:
                 add(f'speech:{speech.pk}', value,
                     'unavailable' if speech.report.get('uncertain_cost') else
-                    'pending' if speech.status == 'processing' else 'recorded', speech.report.get('provider', 'openai'))
+                    'pending' if speech.status in {'processing', 'running'} else 'recorded', speech.report.get('provider', 'openai'))
             used.add(key)
         for charge in mirrors:
             if charge.request_type not in used:
@@ -326,6 +335,23 @@ def reconcile(dictionary, actor, *, previous, mode, value, through, source):
     cost = amount(value) if mode == 'estimate' else None
     if mode == 'estimate' and cost is None:
         raise ValueError('An estimate needs a valid nonnegative amount.')
+    if mode == 'estimate':
+        # Do not hide future stages of a request still covered by this cutoff.
+        # Expired historical drafts are unresolved history, not live work.
+        active = {'processing', 'finishing', 'running', 'analysing', 'generating'}
+        for model in (models.ImageStudy, models.AudioStudy, models.PhotoStudy, models.PictureCapture):
+            if model.objects.filter(dictionary=dictionary, created_at__lte=through,
+                    expires_at__gt=timezone.now(), status__in=active).exists():
+                raise Conflict('Wait for active requests to finish before reconciling their period.')
+        from django.db.models import Q
+        target = (Q(run__port__destination=dictionary) |
+            Q(run__port__source=dictionary, run__port__is_description_batch=True) |
+            Q(run__port__source=dictionary, run__port__is_audio_batch=True))
+        if models.PortItem.objects.filter(target, started_at__lte=through,
+                run__expires_at__gt=timezone.now(), status__in=active).exists() or \
+                models.PortSpeech.objects.filter(target, started_at__lte=through,
+                    run__expires_at__gt=timezone.now(), status='running').exists():
+            raise Conflict('Wait for active requests to finish before reconciling their period.')
     # This path already owns the dictionary lock; appending inside the same
     # transaction makes the expected-revision check and correction atomic.
     return append_now(dictionary.pk, actor.pk, RECONCILIATION,
@@ -337,6 +363,8 @@ def api_information(dictionary):
     observations = all_observations(dictionary)
     known = receipt_summary(dictionary, observations=observations)
     historical = reconciliation(dictionary)
+    if historical:
+        historical['through_at'] = parse_datetime(historical.get('through', ''))
     coverage = models.Event.objects.filter(dictionary=dictionary, action=COVERAGE).last()
     coverage = decode(coverage) if coverage else None
     since = parse_datetime(coverage.get('since', '')) if coverage else None

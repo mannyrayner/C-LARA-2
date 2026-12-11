@@ -130,7 +130,7 @@ class DurableCostTests(TransactionTestCase):
         self.assertEqual(result.status_code, 302)
         page = self.client.get(info)
         self.assertContains(page, 'Reconstructed API estimate')
-        self.assertContains(page, '111.3093')
+        self.assertContains(page, '111.31')
         self.assertEqual(self.client.post(target, {'previous':0, 'mode':'unavailable',
             'through':timezone.now().isoformat(), 'source':'Stale update'}).status_code, 400)
 
@@ -163,6 +163,24 @@ class DurableCostTests(TransactionTestCase):
         self.assertIsNone(costs.api_information(self.dictionary)['amount'])
         row.refresh_from_db(); row.delete()
         self.assertIsNone(costs.api_information(self.dictionary)['amount'])
+
+    def test_shared_port_speech_marks_an_otherwise_finished_item_pending(self):
+        from community_dictionary.models import Contribution, Entry, LanguagePort, PortItem, PortRun, PortSpeech
+        destination = Dictionary.objects.create(owner=self.owner, name='Copy destination', language='English')
+        entry = Entry.objects.create(dictionary=self.dictionary, created_by=self.owner)
+        word = Contribution.objects.create(entry=entry, author=self.owner, kind='text',
+            text_field='word', word='star', status='accepted')
+        port = LanguagePort.objects.create(source=self.dictionary, destination=destination,
+            user=self.owner, name='Synthetic port', language='English')
+        run = PortRun.objects.create(port=port, expires_at=timezone.now(), payer='credits')
+        item = PortItem.objects.create(run=run, source_entry=entry, status='ready',
+            started_at=timezone.now(), finished_at=timezone.now(), translation_cost='0.001')
+        clip = PortSpeech.objects.create(run=run, item=item, entry=entry, text=word,
+            started_at=timezone.now(), status='running')
+        self.assertIsNone(costs.api_information(destination)['amount'])
+        item.audio_cost = Decimal('0.01'); item.save()
+        clip.status = 'ready'; clip.report = {'speech_cost_usd':'0.01'}; clip.save()
+        self.assertEqual(costs.api_information(destination)['amount'], Decimal('0.011'))
 
 
 class BytesIOText:
