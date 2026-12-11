@@ -2,6 +2,15 @@
   const navigation = document.querySelector('[data-reading-keyboard]');
   if (!navigation) return;
 
+  const passageAnchor = '#reading-passage';
+  if (window.location.hash === passageAnchor) {
+    const passage = document.querySelector(passageAnchor);
+    const dictionaryNav = document.querySelector('.dictionary-nav');
+    const stickyHeight = dictionaryNav && getComputedStyle(dictionaryNav).position === 'sticky'
+      ? dictionaryNav.getBoundingClientRect().height : 0;
+    if (passage) passage.style.scrollMarginTop = `${stickyHeight + 8}px`;
+  }
+
   const keyboardControls = [
     'input', 'textarea', 'select', '[contenteditable]',
     'audio', 'video', '[data-word-listen]', 'dialog', '[aria-modal="true"]',
@@ -18,6 +27,8 @@
     if (!link) return;
 
     event.preventDefault();
-    link.click();
+    const destination = new URL(link.href);
+    destination.hash = passageAnchor;
+    window.location.assign(destination.href);
   });
 })();

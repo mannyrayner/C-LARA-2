@@ -17,7 +17,7 @@
   <button type="submit" class="secondary">{% translate 'Go' %}</button>
 </form>
 {% if reading_navigation.jump_error %}<p class="error" id="reading-page-error" role="alert">{{ reading_navigation.jump_error }}</p>{% endif %}
-<script src="{% static 'community_dictionary/reading_navigation.js' %}" defer></script>
+<script src="{% static 'community_dictionary/reading_navigation.js' %}?v=2" defer></script>
 {% endif %}
 </section>
 {% endif %}
