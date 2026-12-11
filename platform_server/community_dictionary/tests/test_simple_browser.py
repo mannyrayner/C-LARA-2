@@ -68,9 +68,9 @@ class SimpleBrowserTests(StaticLiveServerTestCase):
                 page.get_by_role('button', name='Save historical reconciliation', exact=True).click()
                 visitor.reload()
                 expect(visitor.locator('[data-statistic="api"]')).to_have_text('Cost not available')
-                self.assertEqual(Event.objects.filter(dictionary=dictionary, action='accounting_reconciliation').count(), 2)
             finally:
                 browser.close()
+        self.assertEqual(Event.objects.filter(dictionary=dictionary, action='accounting_reconciliation').count(), 2)
 
     def test_mobile_collection_audio_contribution_and_reversible_mode(self):
         from playwright.sync_api import sync_playwright, expect

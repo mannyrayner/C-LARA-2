@@ -6,7 +6,7 @@ from io import BytesIO
 from zipfile import ZipFile
 
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.test import Client, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -16,7 +16,7 @@ from projects.models import AIUsageCharge
 from . import test_workflow as workflow
 
 
-class DurableCostTests(TestCase):
+class DurableCostTests(TransactionTestCase):
     url = workflow.WorkflowTests.url
 
     def setUp(self):
@@ -152,6 +152,17 @@ class DurableCostTests(TestCase):
             result = costs.receipt_summary(self.dictionary)
         self.assertEqual(result['amount'], Decimal('1'))
         self.assertLess(len(captured), 15)
+
+    def test_rolled_back_result_keeps_committed_attempt_unresolved(self):
+        from django.db import transaction
+        row = self.audio(status='processing')
+        with self.assertRaises(RuntimeError):
+            with transaction.atomic():
+                row.status = 'saved'; row.cost_usd = Decimal('0.2'); row.save()
+                raise RuntimeError('Result transaction failed after the provider call')
+        self.assertIsNone(costs.api_information(self.dictionary)['amount'])
+        row.refresh_from_db(); row.delete()
+        self.assertIsNone(costs.api_information(self.dictionary)['amount'])
 
 
 class BytesIOText:

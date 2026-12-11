@@ -51,6 +51,17 @@ def append(dictionary_id, actor_id, action, value):
     if sink is not None:
         sink.append(value)
         return None
+    if transaction.get_connection().in_atomic_block:
+        # Workers may hold a receipt lock while another worker holds its
+        # dictionary lock. Insert the audit FK only after those locks release.
+        # The start observation commits before provider I/O; a later rollback
+        # therefore leaves an explicitly unresolved attempt, not a false zero.
+        transaction.on_commit(lambda: append_now(dictionary_id, actor_id, action, value))
+        return None
+    return append_now(dictionary_id, actor_id, action, value)
+
+
+def append_now(dictionary_id, actor_id, action, value):
     detail = json.dumps({'v': 1, **value}, sort_keys=True, separators=(',', ':'))
     if len(detail) > 400:
         raise ValueError('Accounting receipt exceeds its storage limit.')
@@ -89,6 +100,10 @@ def observe(row):
         return
     if family == 'port':
         dictionary_id, user_id = row.run.port.target_id, row.run.port.user_id
+        if dictionary_id is None:
+            # A copy quote precedes creation of its destination. It has made no
+            # provider request; the worker records costs after confirmation.
+            return
         at = row.started_at or row.run.created_at
     else:
         dictionary_id, user_id, at = row.dictionary_id, row.user_id, row.created_at
@@ -311,7 +326,9 @@ def reconcile(dictionary, actor, *, previous, mode, value, through, source):
     cost = amount(value) if mode == 'estimate' else None
     if mode == 'estimate' and cost is None:
         raise ValueError('An estimate needs a valid nonnegative amount.')
-    return append(dictionary.pk, actor.pk, RECONCILIATION,
+    # This path already owns the dictionary lock; appending inside the same
+    # transaction makes the expected-revision check and correction atomic.
+    return append_now(dictionary.pk, actor.pk, RECONCILIATION,
         {'mode': mode, 'amount': str(cost) if cost is not None else None,
          'through': through.isoformat(), 'source': source.strip(), 'previous': previous})
 
@@ -323,6 +340,8 @@ def api_information(dictionary):
     coverage = models.Event.objects.filter(dictionary=dictionary, action=COVERAGE).last()
     coverage = decode(coverage) if coverage else None
     since = parse_datetime(coverage.get('since', '')) if coverage else None
+    if since is not None and timezone.is_naive(since):
+        since = None
     complete = bool(since and abs(since - dictionary.created_at) <= timedelta(seconds=5))
     from django.db.models import Min
     earliest = models.Contribution.objects.filter(entry__dictionary=dictionary).aggregate(at=Min('created_at'))['at']
@@ -333,7 +352,7 @@ def api_information(dictionary):
     if historical and historical.get('mode') == 'estimate':
         cutoff = parse_datetime(historical.get('through', ''))
         base = amount(historical.get('amount'))
-        if cutoff is not None and base is not None:
+        if cutoff is not None and timezone.is_aware(cutoff) and base is not None:
             later = receipt_summary(dictionary, after=cutoff, observations=observations)
             if not later['missing'] and not later['pending']:
                 result.update(amount=base + later['amount'], basis='estimate')
