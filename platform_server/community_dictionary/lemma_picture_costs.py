@@ -121,7 +121,8 @@ def summaries(studies):
 
 def word_studies(dictionary):
     return ImageStudy.objects.filter(dictionary=dictionary).filter(
-        Q(entry__entry_type='word') | Q(usage__has_key=KEY)).annotate(
+        Q(entry__entry_type='word') | Q(usage__has_key=KEY)).filter(
+        Q(usage__image_batch__isnull=True) | Q(usage__image_batch__started=True)).annotate(
         prompt_length=Length('prompt')).defer('prompt', 'subject', 'style_description')
 
 

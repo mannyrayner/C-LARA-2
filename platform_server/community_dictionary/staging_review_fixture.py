@@ -115,6 +115,8 @@ def fixture(request):
             or request.user.is_superuser or not request.user.is_active):
         return JsonResponse({'status': 'refused', 'reason': 'staging_fixture_owner_required'}, status=403)
     try:
+        from .staging_image_batch_check import check
+        check()
         return JsonResponse(prepare(request.user))
     except FixtureChanged:
         return JsonResponse({'status': 'refused', 'reason': 'fixed_fixture_changed'}, status=409)

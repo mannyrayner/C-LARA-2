@@ -17,8 +17,10 @@
 {% if not dictionary.is_simple %}{% if writing_mode %}<p><a class="button" href="{% url 'community_dictionary:writing-start' dictionary.pk %}">{% translate "My writing — start or continue" %}</a></p>
 {% elif guided_mode %}<p><a class="button" href="{% url 'community_dictionary:guided-start' dictionary.pk %}">{% translate "My pictures — start or continue" %}</a></p>
 {% elif dictionary.sentence_capture_enabled %}<p><a class="button" href="{% url 'community_dictionary:capture-start' dictionary.pk %}">{% translate "Describe a picture" %}</a></p>{% endif %}
+
 {% if editor and dictionary.image_generation_enabled %}<p><a class="button secondary" href="{% url 'community_dictionary:image-style' dictionary.pk %}">{% translate "Image style" %}</a></p>{% endif %}
 {% if dictionary.photo_ai_enabled and not guided_mode %}<p><a class="button secondary" href="{% url 'community_dictionary:photo-start' dictionary.pk %}">{% translate "Learn from a photo" %}</a></p>{% elif owner and not dictionary.photo_ai_enabled %}<p class="help">{% translate "Optional: enable" %} <strong>{% translate "Learn from a photo" %}</strong> {% translate "under" %} <a href="{% url 'community_dictionary:settings' dictionary.pk %}">{% translate "Settings" %}</a>.</p>{% endif %}
 {% endif %}
+{% if editor %}<p><a class="button secondary" href="{% url 'community_dictionary:image-batches' dictionary.pk %}">{% translate "Batch image generation" %}</a></p>{% endif %}
 {% if owner %}<p class="muted"><a href="{% url 'community_dictionary:export' dictionary.pk %}">{% translate "Download this dictionary and its media" %}</a></p>{% endif %}
 </div></details>

@@ -69,6 +69,9 @@ def reserve(user, amount, *, personal=False, group='', credit_error=None):
 
 
 def group_for(dictionary_id, usage):
+    group = usage.get(KEY, {}).get('group', '')
+    if group.startswith('batch:'):
+        return group
     batch = usage.get('lemma_picture', {}).get('batch')
     return 'batch:'+batch if batch else 'dictionary:'+str(dictionary_id)
 
@@ -102,5 +105,6 @@ def next_word(user_id):
 
 
 def wake(user_id):
-    from . import lemma_images
-    transaction.on_commit(lambda: lemma_images.queue_next(user_id))
+    from . import image_batches, lemma_images
+    transaction.on_commit(lambda: lemma_images.queue_next(user_id), robust=True)
+    transaction.on_commit(lambda: image_batches.queue_next(user_id), robust=True)

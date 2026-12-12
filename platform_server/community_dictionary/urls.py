@@ -9,7 +9,7 @@ from .deployment_health import health as deployment_health
 from . import evaluation_views, mwe_audio, audio_evaluation_views
 from . import batch_views, public_views, discovery_views, profile_views, public_practice, workflow_views
 from . import audio_views, photo_views, views, lexicon_views, collection_views, participation_views
-from . import image_views, practice_views, port_views, capture_views, image_copy, capture_limit_views, picture_practice_views
+from . import image_batch_views, image_views, practice_views, port_views, capture_views, image_copy, capture_limit_views, picture_practice_views
 from . import writing_views, guided_views, form_jobs, homograph_experiments, audio_review, audio_review_pages, refresh_views
 from . import improve_views
 from . import lemma_image_views
@@ -139,6 +139,9 @@ urlpatterns = [
     path('<int:pk>/settings/visibility/', views.dictionary_visibility, name='visibility'),
     path('<int:pk>/settings/picture-allowance/', capture_limit_views.change, name='capture-limit'),
     path('<int:pk>/entries/<int:entry_id>/picture/', views.contribute, {'picture_only': True}, name='add-picture'),
+    path('<int:pk>/image-batches/', image_batch_views.start, name='image-batches'),
+    path('<int:pk>/image-batches/<uuid:batch_id>/', image_batch_views.detail, name='image-batch'),
+    path('<int:pk>/image-batches/<uuid:batch_id>/action/', image_batch_views.action, name='image-batch-action'),
     path('<int:pk>/image-style/', image_views.start, name='image-style'),
     path('<int:pk>/entries/<int:entry_id>/generate-picture/', image_views.start, name='image-start'),
     path('<int:pk>/image-preview/<uuid:study_id>/', image_views.detail, name='image-study'),

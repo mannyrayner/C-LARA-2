@@ -40,7 +40,9 @@ def source_visible(study):
 
 
 def can_save(study, dictionary):
-    return (study.user.is_active and is_editor(study.user, dictionary) and dictionary.image_generation_enabled
+    from .image_batches import current
+
+    return (images.BATCH_KEY not in study.usage or current(study)) and (study.user.is_active and is_editor(study.user, dictionary) and dictionary.image_generation_enabled
         and dictionary.image_generation_revision == study.policy_revision
         and dictionary.membership_revision == study.membership_revision
         and participation_revision(study.user, dictionary) == study.participation_revision
@@ -159,7 +161,7 @@ def start(request, pk, entry_id=None):
             return redirect(url)
     recent = ImageStudy.objects.filter(dictionary=dictionary, user=request.user, entry=entry,
         kind='entry' if entry else 'style',
-        expires_at__gt=timezone.now()).exclude(usage__has_key='lemma_picture').exclude(status='discarded').order_by('-created_at')[:5]
+        expires_at__gt=timezone.now()).exclude(usage__has_key='lemma_picture').exclude(usage__has_key=images.BATCH_KEY).exclude(status='discarded').order_by('-created_at')[:5]
     return render(request, 'community_dictionary/image_start.html', context(request, dictionary,
         entry=entry, style=style, style_sample=style_sample, form=form, recent=recent,
         setup_error=setup_error, model=config[0] if config else settings.COMMUNITY_DICTIONARY_IMAGE_MODEL,
@@ -170,8 +172,11 @@ def start(request, pk, entry_id=None):
 
 
 def render_study(request, dictionary, study, form):
+    batch_item = study.usage.get(images.BATCH_KEY)
+    if batch_item:
+        form.fields.pop('publish_now', None)
     return render(request, 'community_dictionary/image_study.html', context(request, dictionary,
-        study=study, form=form, stale=not can_save(study, dictionary),
+        study=study, batch_item=batch_item, form=form, stale=not can_save(study, dictionary),
         timed_out=study.created_at < timezone.now()-timedelta(seconds=images.TIMEOUT+60)))
 
 
@@ -216,6 +221,7 @@ def action(request, pk, study_id):
                 return redirect(target_url)
             if request.POST.get('action') != 'save' or study.status != 'ready' or not can_save(study, dictionary):
                 raise Conflict('This preview is unavailable or its settings changed. Return and create a new preview.')
+            batch_item = study.usage.get(images.BATCH_KEY)
             form = ImageSaveForm(request.POST, style_sample=study.kind == 'style')
             if not form.is_valid():
                 return render_study(request, dictionary, study, form)
@@ -232,12 +238,14 @@ def action(request, pk, study_id):
                     'prompt': study.prompt, 'prompt_version': images.PROMPT_VERSION,
                     'subject': study.subject, 'style_description': study.style_description,
                     'source_style_id': study.source_style_id, 'study_id': str(study.pk),
-                    'requested_by': request.user.pk, 'generated_at': study.created_at.isoformat(),
+                    'requested_by': request.user.pk,
+                    'generated_at': (batch_item or {}).get('generated_at', study.created_at.isoformat()),
+                    **({'image_batch_id': batch_item['id']} if batch_item else {}),
                     'permission_confirmed': True, 'reviewed_by': request.user.pk,
                     'reviewed_at': timezone.now().isoformat()},
                 **write_upload(prepared, pk, paths))
             event(dictionary, request.user, 'contribute', target, f'Generated image {contribution.pk}; permission confirmed')
-            if study.kind == 'style' or form.cleaned_data['publish_now']:
+            if study.kind == 'style' or (not batch_item and form.cleaned_data['publish_now']):
                 accept(contribution, request.user)
             if study.kind == 'style':
                 dictionary.image_style = contribution

@@ -27,6 +27,7 @@ PROMPT_VERSION = 'dictionary-illustration-1'
 # Direct Images API text inputs only. Official standard token rates, 3 Oct 2026.
 TEXT_RATE, OUTPUT_RATE = Decimal('5'), Decimal('30')
 TIMEOUT = 240
+BATCH_KEY = 'image_batch'
 ALLOWANCE_SALT = 'community-single-picture-allowance-1'
 
 
@@ -77,7 +78,8 @@ def started_studies():
     # Bulk word-picture receipts exist before provider work. They neither spend
     # today's allowance nor block the payer while they are waiting in the queue.
     return ImageStudy.objects.filter(Q(usage__lemma_picture__isnull=True) |
-                                     Q(usage__lemma_picture__started=True))
+                                     Q(usage__lemma_picture__started=True)).filter(
+        Q(usage__image_batch__isnull=True) | Q(usage__image_batch__started=True))
 
 
 def active_style(dictionary):
@@ -140,7 +142,7 @@ def account(study, usage):
     """One accounting record per attempt, including failed image validation."""
     if study.accounted:
         return
-    retained = {k:v for k,v in study.usage.items() if k in {'lemma_picture', 'owner_allowance', 'picture_capacity'}}
+    retained = {k:v for k,v in study.usage.items() if k in {'lemma_picture', 'owner_allowance', 'picture_capacity', BATCH_KEY}}
     study.usage = {**usage, **retained}
     study.cost_usd = usage_cost(usage)
     ledger = None
