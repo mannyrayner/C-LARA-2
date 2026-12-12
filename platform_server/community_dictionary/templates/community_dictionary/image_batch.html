@@ -1,0 +1,36 @@
+{% extends "community_dictionary/base.html" %}
+{% block title %}Image batch progress{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p>
+<h1>Image batch progress</h1>
+<section class="panel">
+  <p>Approved {{ batch.created_at|date:"DATETIME_FORMAT" }} · {{ total }} entries</p>
+  <p>Queued {{ waiting }} · Generating {{ running }} · Generated {{ counts.ready|default:0 }} · Failed {{ counts.failed|default:0 }} · Result unknown {{ counts.interrupted|default:0 }} · Entry changed {{ counts.stale|default:0 }} · Cancelled {{ counts.cancelled|default:0 }}</p>
+  <p>Spending ceiling US${{ batch.ceiling_usd }} · Reported API cost US${{ actual }}{% if unknown %} · Reserved US${{ reserved }} across {{ unknown }} attempts without usage{% endif %}</p>
+  {% if completed %}<p>This batch has finished processing.</p>{% elif batch.pause_reason %}<p class="notice">{{ batch.pause_reason }}</p>{% elif batch.status == 'paused' %}<p>Paused. Any requests already sent can finish.</p>{% endif %}
+  {% if waiting %}
+  <form method="post" action="{% url 'community_dictionary:image-batch-action' dictionary.pk batch.pk %}">
+    {% csrf_token %}
+    {% if batch.status == 'queued' %}<button name="action" value="pause" class="secondary">Pause unstarted work</button>{% endif %}
+    <button name="action" value="resume" class="secondary">Resume queued work</button>
+    <button name="action" value="cancel" class="secondary">Cancel unstarted work</button>
+  </form>
+  {% endif %}
+  {% if not completed %}<p><a href="">Refresh progress</a></p>{% endif %}
+  {% if retryable %}<p><a href="{% url 'community_dictionary:image-batches' dictionary.pk %}?retry={{ batch.pk }}">Prepare a new batch for unsuccessful entries</a>. New attempts require a fresh spending approval.</p>{% endif %}
+</section>
+<ul class="stack">
+{% for item in items %}
+  <li class="panel">
+    <h2 dir="auto">{{ item.entry_label|truncatechars:120 }}</h2>
+    <p>{{ item.display_status }}{% if item.generated_at %} · Generated {{ item.generated_at|date:"DATETIME_FORMAT" }}{% endif %}{% if item.cost_usd != None %} · US${{ item.cost_usd }}{% endif %}</p>
+    {% if item.preview %}<p><a href="{% url 'community_dictionary:image-study' dictionary.pk item.study_id %}">Review preview</a></p>
+    {% elif item.selected %}<p>Selected as the main picture{% if item.selected_at %} · {{ item.selected_at|date:"DATETIME_FORMAT" }}{% endif %}</p>
+    {% elif item.study.saved_contribution_id %}<p>Saved to entry for review</p>
+    {% elif item.generated_at %}<p>Preview no longer available</p>{% endif %}
+    <details><summary>Picture instruction</summary><p dir="auto">{{ item.instruction }}</p></details>
+  </li>
+{% endfor %}
+</ul>
+<p><a href="{% url 'community_dictionary:image-batches' dictionary.pk %}">Batch image generation</a></p>
+{% endblock %}

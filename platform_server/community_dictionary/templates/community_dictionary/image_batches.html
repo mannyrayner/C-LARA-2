@@ -1,0 +1,44 @@
+{% extends "community_dictionary/base.html" %}
+{% load static %}
+{% block title %}Batch image generation{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p>
+<h1>Batch image generation</h1>
+<section class="panel">
+  {% if style %}<p><strong>Shared style</strong> <span dir="auto">{{ style.body }}</span></p>{% endif %}
+  {% if setup_error %}
+  <p class="notice">{{ setup_error }}</p>
+  <p><a href="{% url 'community_dictionary:image-style' dictionary.pk %}">Image style</a> · <a href="{% url 'community_dictionary:settings' dictionary.pk %}">Settings</a></p>
+  {% else %}
+  <p>Estimated reservation per request: US${{ estimate }}. The queue checks the spending ceiling before each request using estimates and reported usage. Generated pictures are saved as private previews for review.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="submission_id" value="{{ submission_id }}">
+    {{ form.as_p }}
+    <button type="submit">Approve and queue previews</button>
+  </form>
+  {% endif %}
+</section>
+<section class="panel">
+  <h2>Find entry IDs</h2>
+  <form method="get">
+    <label for="batch-entry-search">Search entries</label>
+    <input type="search" id="batch-entry-search" name="q" value="{{ search }}">
+    <button type="submit" class="secondary">Search</button>
+  </form>
+  <ul>
+    {% for entry in entry_page %}
+    <li><strong>{{ entry.pk }}</strong> <span dir="auto">{{ entry.word|truncatechars:105 }}</span>
+    {% if not setup_error %}<button type="button" class="secondary" data-batch-entry="{{ entry.pk }}" hidden>Add to batch</button>{% endif %}</li>
+    {% empty %}<li>No matching entries.</li>{% endfor %}
+  </ul>
+  {% if entry_page.has_previous %}<a href="?q={{ search|urlencode }}&amp;page={{ entry_page.previous_page_number }}">Previous entries</a>{% endif %}
+  {% if entry_page.has_next %}<a href="?q={{ search|urlencode }}&amp;page={{ entry_page.next_page_number }}">More entries</a>{% endif %}
+</section>
+{% if previous %}
+<section class="panel"><h2>Recent batches</h2>
+  <ul>{% for batch in previous %}<li><a href="{% url 'community_dictionary:image-batch' dictionary.pk batch.pk %}">{{ batch.created_at|date:"DATETIME_FORMAT" }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<p><a href="{% url 'community_dictionary:dictionary' dictionary.pk %}">Back to dictionary</a></p>
+{% if not setup_error %}<script src="{% static 'community_dictionary/image_batch.js' %}" defer></script>{% endif %}
+{% endblock %}
