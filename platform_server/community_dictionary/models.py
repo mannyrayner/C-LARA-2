@@ -567,6 +567,59 @@ class ImageStudy(models.Model):
     saved_contribution = models.ForeignKey(Contribution, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
 
 
+class ImageBatch(models.Model):
+    """An editor's approval for a fixed set of private picture previews."""
+
+    class Status(models.TextChoices):
+        QUEUED = 'queued', 'Queued'
+        PAUSED = 'paused', 'Paused'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    dictionary = models.ForeignKey(Dictionary, on_delete=models.CASCADE, related_name='image_batches')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    pause_reason = models.CharField(max_length=160, blank=True)
+    style_id_at_approval = models.PositiveBigIntegerField()
+    style_description = models.CharField(max_length=2000)
+    policy_revision = models.PositiveIntegerField()
+    membership_revision = models.PositiveIntegerField()
+    participation_revision = models.PositiveIntegerField()
+    model = models.CharField(max_length=80)
+    personal_key = models.BooleanField()
+    extra_allowance = models.BooleanField(default=False)
+    ceiling_usd = models.DecimalField(max_digits=12, decimal_places=6)
+    estimate_usd = models.DecimalField(max_digits=12, decimal_places=6)
+
+
+class ImageBatchItem(models.Model):
+    """A frozen instruction with at most one paid attempt."""
+
+    class Status(models.TextChoices):
+        WAITING = 'waiting', 'Queued'
+        GENERATING = 'generating', 'Generating'
+        READY = 'ready', 'Generated'
+        FAILED = 'failed', 'Failed'
+        INTERRUPTED = 'interrupted', 'Result unknown'
+        STALE = 'stale', 'Entry changed'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    batch = models.ForeignKey(ImageBatch, on_delete=models.CASCADE, related_name='items')
+    entry = models.ForeignKey(Entry, null=True, on_delete=models.SET_NULL)
+    entry_label = models.CharField(max_length=255)
+    snapshot = models.JSONField()
+    instruction = models.CharField(max_length=2000)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.WAITING)
+    study = models.OneToOneField(ImageStudy, null=True, on_delete=models.SET_NULL, related_name='batch_item')
+    started_at = models.DateTimeField(null=True)
+    generated_at = models.DateTimeField(null=True)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=6, null=True)
+
+    class Meta:
+        ordering = ['pk']
+
+
 class LemmaImage(models.Model):
     """One illustration per dictionary lemma/sense; forms share this selection.
 
