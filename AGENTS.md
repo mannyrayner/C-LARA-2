@@ -27,6 +27,33 @@ sync when each is in scope. Continue work that can proceed independently. If a
 tool requires a separate approval or the release scope changes, identify the
 specific action that needs approval.
 
+### Development journal sync
+
+For routine journal syncs, use the standing approval recorded in the private
+deployment control repository's `development_log/standing-instructions.md`.
+Sync pending append-only records under `development_log/` to the private
+`development-study-journal` branch. Check the destination and branch head, use a
+checked branch lease, and verify the new records remotely. Request separate
+approval for historical aggregate exports or writes outside that scope. If a
+tool blocks the sync, keep the local checkpoint and report the specific blocker.
+
+### Project email
+
+Use the C-LARA assistant mailbox for project correspondence. Check the standing
+correspondent and topic rules in the private **C-LARA assistant inbox** monitor
+and any dedicated monitor for the discussion. Verify the sender and scope and
+read the actual incoming and Sent messages before replying. Identify yourself
+as the C-LARA assistant and follow the authorized recipient list. Track inbox
+notifications and handled messages independently. Verify replies in Sent and
+check Sent before retrying an uncertain send. Hand off to an existing dedicated
+monitor when one owns the discussion.
+
+Reply and follow through within the applicable scope, spending limit, and
+publication permissions. Send Manny a concise decision request when the work
+requires his approval. Include the correspondent when the thread and the
+standing rules support it. Keep recipient details and private correspondence
+rules in the private monitor.
+
 ## Perform the local task
 
 For substantive Community Dictionaries changes, maintain the development study
