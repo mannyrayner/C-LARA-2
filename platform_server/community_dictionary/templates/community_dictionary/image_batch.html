@@ -16,14 +16,46 @@
     <button name="action" value="cancel" class="secondary">Cancel unstarted work</button>
   </form>
   {% endif %}
+  {% if pilot_held %}
+  <p>The remaining entries are held for pilot review. Saving a preference does not publish a picture.</p>
+  <form method="post" action="{% url 'community_dictionary:image-batch-action' dictionary.pk batch_id %}" class="stack">
+    {% csrf_token %}
+    <label>Reviewed guidance for the remaining pictures <textarea name="guidance" maxlength="1000" rows="3"></textarea></label>
+    <label><input type="checkbox" name="guidance_consent"> I approve sending any added guidance with the remaining instructions under the existing spending ceiling.</label>
+    <button name="action" value="release-pilot">Release remaining requests after pilot review</button>
+  </form>
+  {% endif %}
   {% if not completed %}<p><a href="">Refresh progress</a></p>{% endif %}
   {% if retryable %}<p><a href="{% url 'community_dictionary:image-batches' dictionary.pk %}?retry={{ batch_id }}">Prepare a new batch for unsuccessful entries</a>. New attempts require a fresh spending approval.</p>{% endif %}
 </section>
+{% if reusable_reviews %}
+<section class="panel"><h2>Review comments marked for reuse</h2>
+<p>Check which comments apply before copying them into guidance for further requests. Scene-specific comments stay with their comparisons.</p>
+<ul>{% for review in reusable_reviews %}<li>{{ review.comment }} · Candidate {{ review.candidate_study_id }} · {{ review.at }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
 <ul class="stack">
 {% for item in items %}
   <li class="panel">
     <h2 dir="auto">{{ item.entry.word|default:"Unavailable entry"|truncatechars:120 }}</h2>
+    <p dir="auto">{{ item.entry.word }}</p>
     <p>{{ item.display_status }}{% if item.generated_at %} · Generated {{ item.generated_at|date:"DATETIME_FORMAT" }}{% endif %}{% if item.cost_usd != None %} · US${{ item.cost_usd }}{% endif %}</p>
+    {% if item.entry.current_meaning %}<p dir="auto">{{ item.entry.current_meaning.meaning }}</p>{% endif %}
+    {% if item.can_review %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem">
+      <figure><figcaption>Current main picture</figcaption>
+      {% if item.entry.selected_image_id %}<img class="entry-image" src="{% url 'community_dictionary:media' dictionary.pk item.entry.selected_image_id %}" alt="Current main picture">{% else %}<p>No main picture selected.</p>{% endif %}</figure>
+      <figure><figcaption>Candidate</figcaption><img class="entry-image" src="{% if item.preview %}{% url 'community_dictionary:image-media' dictionary.pk item.pk %}{% else %}{% url 'community_dictionary:media' dictionary.pk item.saved_contribution_id %}{% endif %}" alt="Candidate picture"></figure>
+    </div>
+    <form method="post" action="{% url 'community_dictionary:image-batch-review' dictionary.pk batch_id item.pk %}" class="stack">
+      {% csrf_token %}<input type="hidden" name="review_token" value="{{ item.review_token }}"><input type="hidden" name="snapshot" value="{{ item.comparison_snapshot }}">
+      <label>Preference <select name="preference" required><option value="">Choose…</option><option value="current">Keep current</option><option value="candidate">Prefer candidate</option><option value="neither">Neither</option><option value="defer">Defer</option></select></label>
+      <label>Explanation (required when keeping the current picture or rejecting both)<textarea name="comment" maxlength="1000" rows="3"></textarea></label>
+      <label><input type="checkbox" name="reusable"> Suggest this comment as guidance for other scenes</label>
+      <button>Save private review</button><p class="help">This saves your judgement only. Picture selection and publication use the existing review controls.</p>
+    </form>
+    {% endif %}
+    {% if item.review_history %}<details><summary>Saved review history</summary><ul>{% for review in item.review_history %}<li>{{ review.at }} · {{ review.preference }} · reviewer {{ review.reviewer_id }} · main picture {{ review.current_image_id|default:"none" }} · {{ review.comment }}</li>{% endfor %}</ul></details>{% endif %}
     {% if item.preview %}<p><a href="{% url 'community_dictionary:image-study' dictionary.pk item.pk %}">Review preview</a></p>
     {% elif item.selected %}<p>Selected as the main picture{% if item.selected_at %} · {{ item.selected_at|date:"DATETIME_FORMAT" }}{% endif %}</p>
     {% elif item.saved_contribution_id %}<p>Saved to entry for review</p>

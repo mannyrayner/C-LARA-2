@@ -47,13 +47,14 @@ def current(study):
     return bool(entry and not entry.archived and snapshot(entry) == metadata(study)['snapshot'])
 
 
-def create(dictionary, user, style, targets, subjects, *, model, personal, estimate, ceiling, extra):
+def create(dictionary, user, style, targets, subjects, *, model, personal, estimate, ceiling, extra, pilot_size=0):
     from .image_views import participation_revision
 
     batch_id = uuid.uuid4()
     now = timezone.now()
     approval = {'id': str(batch_id), 'state': 'queued', 'approved_at': now.isoformat(),
-                'estimate': str(estimate), 'ceiling': str(ceiling), 'extra': extra}
+                'estimate': str(estimate), 'ceiling': str(ceiling), 'extra': extra,
+                'pilot_size': pilot_size}
     revision = participation_revision(user, dictionary)
     ImageStudy.objects.bulk_create([
         ImageStudy(dictionary=dictionary, entry=targets[entry_id], user=user, kind='entry',
@@ -62,7 +63,10 @@ def create(dictionary, user, style, targets, subjects, *, model, personal, estim
             policy_revision=dictionary.image_generation_revision, membership_revision=dictionary.membership_revision,
             participation_revision=revision, model=model, quality=images.QUALITY, personal_key=personal,
             prompt=images.prompt_for(instruction, style.body),
-            usage={KEY: {**approval, 'position': position, 'snapshot': snapshot(targets[entry_id])}})
+            usage={KEY: {**approval, 'position': position, 'snapshot': snapshot(targets[entry_id]),
+                'baseline_image_id': targets[entry_id].selected_image_id,
+                **({'pilot_hold': True, 'paused': 'Review the pilot before releasing further requests.'}
+                   if pilot_size and position >= pilot_size else {})}})
         for position, (entry_id, instruction) in enumerate(subjects.items())
     ])
     event(dictionary, user, 'image_batch', detail=f'OpenAI consent; batch {batch_id}; items {len(subjects)}')
@@ -115,7 +119,8 @@ def update_waiting(rows, action, reason=''):
         if action == 'pause':
             data['paused'] = reason
         elif action == 'resume':
-            data.pop('paused', None)
+            if not data.get('pilot_hold'):
+                data.pop('paused', None)
         else:
             data['state'] = 'cancelled'
             row.status = 'discarded'
