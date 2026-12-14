@@ -296,3 +296,11 @@ class ImageBatchTests(TestCase):
         with patch.object(batches.ImageStudy.objects, 'select_for_update', side_effect=ValueError):
             # claim also locks rows, so exercise the best-effort recorder directly.
             batches.record_worker_failure(self.rows(batch)[0].pk, 'provider_call', RuntimeError('private'), {})
+
+    def test_installed_synthetic_smoke_rolls_back_diagnostic_fixture(self):
+        from community_dictionary.staging_image_batch_check import check
+        users_before = get_user_model().objects.count()
+        studies_before = ImageStudy.objects.count()
+        check()
+        self.assertEqual(get_user_model().objects.count(), users_before)
+        self.assertEqual(ImageStudy.objects.count(), studies_before)
