@@ -98,13 +98,18 @@ class BatchDescriptionTests(TestCase):
         images[2].save(update_fields=['shared_from', 'provenance'])
         run = self.quote(image_status='accepted')
         self.assertEqual(run.items.count(), 2)
-        self.assertEqual(set(run.items.values_list('source_image_id', flat=True)),
+        parents = batch.described_roots(self.dictionary)[1]
+        self.assertEqual({batch.picture_root(item.source_image, parents) for item in run.items.all()},
                          {images[0].pk, images[1].pk})
         # Completing one scene must not suppress another scene using its style.
         run = self.approve(run)
         self.process(run)
-        self.save(run.items.get(source_image_id=images[0].pk))
-        run.items.filter(source_image_id=images[1].pk).update(needs_attention=True)
+        first_item = next(item for item in run.items.all()
+                          if batch.picture_root(item.source_image, parents) == images[0].pk)
+        self.save(first_item)
+        described = batch.described_roots(self.dictionary)[2]
+        self.assertIn(images[0].pk, described)
+        self.assertNotIn(images[1].pk, described)
         self.assertNotEqual(batch.picture_root(images[0], batch.described_roots(self.dictionary)[1]),
                             batch.picture_root(images[1], batch.described_roots(self.dictionary)[1]))
         # The custody links themselves have not been changed.
