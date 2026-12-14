@@ -40,6 +40,7 @@
     <h2 dir="auto">{{ item.entry.word|default:"Unavailable entry"|truncatechars:120 }}</h2>
     <p dir="auto">{{ item.entry.word }}</p>
     <p>{{ item.display_status }}{% if item.generated_at %} · Generated {{ item.generated_at|date:"DATETIME_FORMAT" }}{% endif %}{% if item.cost_usd != None %} · US${{ item.cost_usd }}{% endif %}</p>
+    {% if item.worker_failure %}<p>Recorded worker failure: {{ item.worker_failure.category }} · Stage {{ item.worker_failure.phase }} · {{ item.worker_failure.at }}. Returned usage retained for investigation; this does not confirm billing or image delivery.</p>{% endif %}
     {% if item.entry.current_meaning %}<p dir="auto">{{ item.entry.current_meaning.meaning }}</p>{% endif %}
     {% if item.can_review %}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem">

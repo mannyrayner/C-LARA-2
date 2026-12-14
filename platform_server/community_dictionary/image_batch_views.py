@@ -175,6 +175,7 @@ def detail(request, pk, batch_id):
         item.preview = item.status == 'ready' and item.expires_at > now
         item.selected = bool(item.saved_contribution_id and item.entry
                             and item.entry.selected_image_id == item.saved_contribution_id)
+        item.worker_failure = item_data.get('worker_failure')
         item.review_history = item_data.get('reviews', [])
         item.comparison_snapshot = batches.snapshot(item.entry) if item.entry else ''
         item.review_token = uuid.uuid4()

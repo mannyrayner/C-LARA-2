@@ -250,3 +250,49 @@ class ImageBatchTests(TestCase):
         Entry.objects.filter(pk=first.entry_id).update(text_version=2)
         self.assertEqual(self.action(batch, 'release-pilot').status_code, 409)
         self.assertIsNone(batches.claim(batch))
+
+    def test_failure_diagnostic_is_private_and_omits_unapproved_exception_names(self):
+        class PrivateProviderDetail(Exception):
+            pass
+        self.submit(pilot_size=1)
+        batch = self.batch()
+        with patch.object(batches.images, 'generate', side_effect=PrivateProviderDetail('PRIVATE BODY')):
+            with self.assertRaises(PrivateProviderDetail):
+                batches.run(batch)
+        row = self.rows(batch)[0]
+        self.assertEqual(batches.metadata(row)['worker_failure']['category'], 'Unclassified worker failure')
+        self.assertEqual(batches.metadata(row)['worker_failure']['phase'], 'provider_call')
+        response = self.client.get(self.url('image-batch', batch))
+        self.assertContains(response, 'Recorded worker failure')
+        self.assertNotContains(response, 'PrivateProviderDetail')
+        self.assertNotContains(response, 'PRIVATE BODY')
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(self.url('image-batch', batch)).status_code, 404)
+
+    def test_accounting_failure_retains_safe_phase_and_usage_without_replay(self):
+        self.submit(pilot_size=1)
+        batch = self.batch()
+        with patch.object(batches.images, 'generate', return_value=(self.prepared,
+                {'completion_tokens': 1000, 'secret': 'PRIVATE'}, '')) as generate, \
+                patch.object(batches.images, 'account', side_effect=RuntimeError('PRIVATE ERROR')):
+            with self.assertRaises(RuntimeError):
+                batches.run(batch)
+            batches.run(batch)
+        generate.assert_called_once()
+        row = self.rows(batch)[0]
+        failure = batches.metadata(row)['worker_failure']
+        self.assertEqual(failure['phase'], 'accounting')
+        self.assertEqual(failure['category'], 'RuntimeError')
+        self.assertEqual(failure['returned_usage'], {'completion_tokens': 1000})
+        self.assertFalse(row.accounted)
+        self.assertIsNone(row.cost_usd)
+        self.assertEqual(batches.metadata(row)['state'], 'generating')
+        self.assertTrue(batches.metadata(self.rows(batch)[1])['pilot_hold'])
+        self.assertNotIn('PRIVATE', str(row.usage))
+
+    def test_diagnostic_storage_failure_is_best_effort(self):
+        self.submit(pilot_size=1)
+        batch = self.batch()
+        with patch.object(batches.ImageStudy.objects, 'select_for_update', side_effect=ValueError):
+            # claim also locks rows, so exercise the best-effort recorder directly.
+            batches.record_worker_failure(self.rows(batch)[0].pk, 'provider_call', RuntimeError('private'), {})
