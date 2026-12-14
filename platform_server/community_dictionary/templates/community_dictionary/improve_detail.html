@@ -6,7 +6,7 @@
 {% if polling %}
 <p role="status">{% translate "Checking both descriptions. Your saved wording is safe…" %}</p>
 <p data-writing-status><a href="">{% translate "Refresh its status" %}</a></p>
-<details><summary>{% translate "If progress has stopped" %}</summary><form method="post" action="{% url 'community_dictionary:improve-action' dictionary.pk study.pk %}">{% csrf_token %}<button name="action" value="continue">{% translate "Continue pending work" %}</button></form></details>
+<details><summary>{% translate "If progress has stopped" %}</summary><form method="post" action="{% url 'community_dictionary:improve-action' dictionary.pk study.pk %}">{% csrf_token %}<input type="hidden" name="submission_id" value="{{ submission_id }}"><button name="action" value="continue">{% translate "Continue pending work" %}</button></form></details>
 {% elif study.status == 'failed' %}
 <p class="notice">{% translate "This attempt could not finish. Your saved wording is safe. A failed or uncertain request is never repeated automatically." %}</p>
 <a href="{% url 'community_dictionary:improve-start' dictionary.pk entry.pk %}">{% translate "Review a fresh estimate" %}</a>
