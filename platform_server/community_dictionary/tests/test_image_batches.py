@@ -164,3 +164,89 @@ class ImageBatchTests(TestCase):
         self.assertFalse(first.subject)
         self.assertEqual(batches.status(first), 'ready')
         self.assertEqual(first.cost_usd, Decimal('0.030000'))
+
+    def review_item(self, batch, item, **override):
+        item.entry.refresh_from_db()
+        data = {'review_token': str(uuid.uuid4()), 'snapshot': batches.snapshot(item.entry),
+                'preference': 'candidate', 'comment': 'Clearer action', 'reusable': 'on'}
+        data.update(override)
+        return self.client.post(self.url('image-batch-review', batch, item.pk), data)
+
+    def test_pilot_holds_unstarted_requests_until_review_and_explicit_release(self):
+        self.submit(pilot_size=1)
+        batch = self.batch()
+        with patch.object(batches.images, 'generate', return_value=(self.prepared, {}, '')) as generate:
+            batches.run(batch)
+            self.action(batch, 'resume')
+            batches.run(batch)
+        generate.assert_called_once()
+        self.assertEqual(self.action(batch, 'release-pilot').status_code, 409)
+        first = self.rows(batch)[0]
+        response = self.client.get(self.url('image-batch', batch))
+        self.assertContains(response, 'Current main picture')
+        self.assertContains(response, 'Candidate')
+        self.assertContains(response, 'Save private review')
+        self.assertEqual(self.review_item(batch, first).status_code, 302)
+        self.assertEqual(self.action(batch, 'release-pilot').status_code, 302)
+        self.assertIsNotNone(batches.claim(batch))
+        self.assertFalse(Contribution.objects.filter(entry__in=self.entries).exists())
+
+    def test_reviews_are_private_idempotent_versioned_and_do_not_publish(self):
+        self.submit()
+        batch = self.batch()
+        with patch.object(batches.images, 'generate', return_value=(self.prepared, {}, '')):
+            batches.run(batch)
+        first = self.rows(batch)[0]
+        token = str(uuid.uuid4())
+        self.assertEqual(self.review_item(batch, first, review_token=token).status_code, 302)
+        self.assertEqual(self.review_item(batch, first, review_token=token).status_code, 302)
+        self.assertEqual(self.review_item(batch, first, preference='current', comment='').status_code, 400)
+        self.assertEqual(self.review_item(batch, first, preference='current', comment='Wrong person').status_code, 302)
+        first.refresh_from_db()
+        history = batches.metadata(first)['reviews']
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]['candidate_study_id'], str(first.pk))
+        self.assertIsNone(history[0]['current_image_id'])
+        self.assertFalse(Contribution.objects.filter(entry__in=self.entries).exists())
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.review_item(batch, first).status_code, 404)
+        self.client.force_login(self.owner)
+        stale = batches.snapshot(first.entry)
+        Entry.objects.filter(pk=first.entry_id).update(text_version=9)
+        self.assertEqual(self.review_item(batch, first, snapshot=stale).status_code, 409)
+        ImageStudy.objects.filter(pk=first.pk).update(expires_at=timezone.now()-timedelta(seconds=1))
+        call_command('expire_photo_studies')
+        first.refresh_from_db()
+        self.assertEqual(batches.metadata(first)['reviews'], history)
+
+    def test_pilot_guidance_requires_consent_and_changes_only_held_prompts(self):
+        self.submit(pilot_size=1)
+        batch = self.batch()
+        with patch.object(batches.images, 'generate', return_value=(self.prepared, {}, '')):
+            batches.run(batch)
+        first = self.rows(batch)[0]
+        self.review_item(batch, first)
+        url = self.url('image-batch-action', batch)
+        data = {'action': 'release-pilot', 'guidance': 'Keep the same character clothing.'}
+        self.assertEqual(self.client.post(url, data).status_code, 400)
+        data['guidance_consent'] = 'on'
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        rows = self.rows(batch)
+        self.assertNotIn(data['guidance'], rows[0].prompt)
+        self.assertIn(data['guidance'], rows[1].prompt)
+        self.assertEqual(batches.metadata(rows[1])['guidance_approved_by'], self.owner.pk)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(self.rows(batch)[1].subject.count(data['guidance']), 1)
+
+    def test_pilot_deferral_and_stale_review_do_not_release_requests(self):
+        self.submit(pilot_size=1)
+        batch = self.batch()
+        with patch.object(batches.images, 'generate', return_value=(self.prepared, {}, '')):
+            batches.run(batch)
+        first = self.rows(batch)[0]
+        self.review_item(batch, first, preference='defer')
+        self.assertEqual(self.action(batch, 'release-pilot').status_code, 409)
+        self.review_item(batch, first)
+        Entry.objects.filter(pk=first.entry_id).update(text_version=2)
+        self.assertEqual(self.action(batch, 'release-pilot').status_code, 409)
+        self.assertIsNone(batches.claim(batch))

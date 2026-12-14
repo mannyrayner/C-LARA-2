@@ -142,6 +142,7 @@ urlpatterns = [
     path('<int:pk>/image-batches/', image_batch_views.start, name='image-batches'),
     path('<int:pk>/image-batches/<uuid:batch_id>/', image_batch_views.detail, name='image-batch'),
     path('<int:pk>/image-batches/<uuid:batch_id>/action/', image_batch_views.action, name='image-batch-action'),
+    path('<int:pk>/image-batches/<uuid:batch_id>/review/<uuid:study_id>/', image_batch_views.review, name='image-batch-review'),
     path('<int:pk>/image-style/', image_views.start, name='image-style'),
     path('<int:pk>/entries/<int:entry_id>/generate-picture/', image_views.start, name='image-start'),
     path('<int:pk>/image-preview/<uuid:study_id>/', image_views.detail, name='image-study'),

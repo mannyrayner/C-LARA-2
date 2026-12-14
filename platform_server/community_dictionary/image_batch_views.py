@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
+import uuid
 
 from django import forms
 from django.conf import settings
@@ -26,6 +27,10 @@ RETRYABLE = {'failed', 'interrupted', 'stale'}
 
 
 class BatchForm(forms.Form):
+    pilot_size = forms.IntegerField(required=False, min_value=0, max_value=MAX_ENTRIES,
+        label='Pilot pictures', help_text='Generate only the first N entries initially. Put a representative selection first. Leave blank to generate the whole batch.')
+    guidance = forms.CharField(required=False, max_length=1000, label='Reviewed guidance for this batch',
+        widget=forms.Textarea(attrs={'rows': 3}), help_text='Edit any reusable review comments before approving. This guidance is sent with every selected instruction.')
     instructions = forms.CharField(max_length=(2000 + 24) * MAX_ENTRIES,
         label='Entry IDs and picture instructions', widget=forms.Textarea(attrs={'rows': 8}),
         help_text='Enter one line per picture. Put the entry ID first, followed by a vertical bar (|) and the instruction.')
@@ -113,14 +118,24 @@ def start(request, pk):
                 raise Conflict('The server administrator has paused AI picture generation.')
             if extra and not is_owner(request.user, current):
                 raise Conflict('Only dictionary owners can approve pictures above the normal daily limit.')
-            subjects = data['instructions']
+            subjects = dict(data['instructions'])
+            guidance = data['guidance'].strip()
+            if guidance:
+                subjects = {entry_id: subject + '\nReviewed guidance: ' + guidance
+                            for entry_id, subject in subjects.items()}
+            if any(len(subject) > 2000 for subject in subjects.values()):
+                raise Conflict('An instruction plus guidance exceeds 2,000 characters. Shorten it before approving.')
+            pilot_size = data.get('pilot_size') or 0
+            if pilot_size >= len(subjects):
+                raise Conflict('The pilot must be smaller than the full batch, or leave the pilot size blank.')
             targets = current.entries.filter(archived=False).exclude(word='').in_bulk(subjects)
             if len(targets) != len(subjects):
                 raise Conflict('One or more IDs do not belong to an available entry in this dictionary.')
             if data['ceiling'] < estimate * len(subjects):
                 raise Conflict(f'The selected pictures require at least US${estimate * len(subjects)} at the current estimate.')
             batch_id = batches.create(current, request.user, active_style, targets, subjects,
-                model=model, personal=personal, estimate=estimate, ceiling=data['ceiling'], extra=extra)
+                model=model, personal=personal, estimate=estimate, ceiling=data['ceiling'], extra=extra,
+                pilot_size=pilot_size)
             transaction.on_commit(lambda: batches.queue(batch_id), robust=True)
             return batch_url(current, batch_id)
         try:
@@ -141,7 +156,7 @@ def start(request, pk):
 def detail(request, pk, batch_id):
     dictionary = get_dictionary(request.user, pk)
     require_editor(request.user, dictionary)
-    rows = batches.studies(dictionary, request.user, batch_id).select_related('entry')
+    rows = batches.studies(dictionary, request.user, batch_id).select_related('entry__selected_image', 'entry__current_meaning')
     items = sorted(rows, key=lambda row: batches.metadata(row)['position'])
     if not items:
         raise Http404
@@ -160,6 +175,11 @@ def detail(request, pk, batch_id):
         item.preview = item.status == 'ready' and item.expires_at > now
         item.selected = bool(item.saved_contribution_id and item.entry
                             and item.entry.selected_image_id == item.saved_contribution_id)
+        item.review_history = item_data.get('reviews', [])
+        item.comparison_snapshot = batches.snapshot(item.entry) if item.entry else ''
+        item.review_token = uuid.uuid4()
+        item.can_review = bool(item.entry and not item.entry.archived and
+            (item.preview or item.saved_contribution_id))
     selected = {f'Contribution {item.saved_contribution_id}': item for item in items if item.selected}
     if selected:
         for action, contribution, when in Event.objects.filter(dictionary=dictionary,
@@ -175,7 +195,52 @@ def detail(request, pk, batch_id):
         items=items, counts=counts, actual=actual, reserved=reserved, unknown=unknown,
         waiting=counts['queued'], running=counts['generating'],
         retryable=any(batches.status(item) in RETRYABLE and item.subject for item in items),
+        pilot_held=any(batches.metadata(item).get('pilot_hold') for item in items),
+        reusable_reviews=[review for item in items for review in item.review_history
+                          if review.get('reusable') and review.get('comment')],
         total=len(items), completed=not (counts['queued'] or counts['generating'])))
+
+
+@login_required
+@require_POST
+def review(request, pk, batch_id, study_id):
+    with transaction.atomic():
+        dictionary = get_dictionary(request.user, pk)
+        require_editor(request.user, dictionary)
+        Dictionary.objects.select_for_update().get(pk=pk)
+        item = batches.studies(dictionary, request.user, batch_id).select_for_update().filter(pk=study_id).first()
+        if not item or not item.entry_id or not images.active_style(dictionary):
+            raise Http404
+        from .image_views import source_visible
+        if not source_visible(item) or item.entry.archived:
+            raise Http404
+        try:
+            token = str(UUID(request.POST.get('review_token', '')))
+        except ValueError:
+            return fail(request, 'Reload the comparison before saving a review.', 400)
+        data = batches.metadata(item)
+        history = data.get('reviews', [])
+        if any(row['token'] == token for row in history):
+            return redirect(batch_url(dictionary, batch_id))
+        if request.POST.get('snapshot') != batches.snapshot(item.entry):
+            return fail(request, 'The passage or main picture changed. Reload and compare the current versions.', 409)
+        if not ((item.status == 'ready' and item.expires_at > timezone.now()) or item.saved_contribution_id):
+            return fail(request, 'This candidate is no longer available for review.', 409)
+        preference = request.POST.get('preference')
+        comment = request.POST.get('comment', '').strip()
+        if preference not in {'current', 'candidate', 'neither', 'defer'} or len(comment) > 1000:
+            return fail(request, 'Choose a preference and keep the explanation within 1,000 characters.', 400)
+        if preference in {'current', 'neither'} and not comment:
+            return fail(request, 'Explain why the candidate should not replace the current picture.', 400)
+        if len(history) >= 100:
+            return fail(request, 'This comparison already has 100 saved reviews. Start a fresh comparison.', 400)
+        data['reviews'] = [*history, {'token': token, 'reviewer_id': request.user.pk,
+            'at': timezone.now().isoformat(), 'preference': preference, 'comment': comment,
+            'reusable': request.POST.get('reusable') == 'on',
+            'current_image_id': item.entry.selected_image_id, 'candidate_study_id': str(item.pk),
+            'candidate_image_id': item.saved_contribution_id, 'snapshot': request.POST['snapshot']}]
+        item.save(update_fields=['usage'])
+    return redirect(batch_url(dictionary, batch_id))
 
 
 @login_required
@@ -189,9 +254,36 @@ def action(request, pk, batch_id):
         if not rows.exists():
             raise Http404
         operation = request.POST.get('action')
-        if operation not in {'resume', 'pause', 'cancel'}:
+        if operation not in {'resume', 'pause', 'cancel', 'release-pilot'}:
             return fail(request, 'Choose a batch action.', 400)
-        batches.update_waiting(batches.waiting(rows), operation)
-        if operation == 'resume':
+        if operation == 'release-pilot':
+            items = list(rows.select_for_update().select_related('entry'))
+            pilots = [item for item in items if batches.metadata(item)['position'] < batches.metadata(item).get('pilot_size', 0)]
+            if not pilots or any(not batches.metadata(item).get('reviews') or
+                    batches.metadata(item)['reviews'][-1]['preference'] == 'defer' or
+                    not item.entry or batches.metadata(item)['reviews'][-1]['snapshot'] != batches.snapshot(item.entry)
+                    for item in pilots):
+                return fail(request, 'Review every pilot picture against the current passage and main picture before releasing the rest.', 409)
+            guidance = request.POST.get('guidance', '').strip()
+            if len(guidance) > 1000 or (guidance and request.POST.get('guidance_consent') != 'on'):
+                return fail(request, 'Approve the added guidance and keep it within 1,000 characters.', 400)
+            held = [item for item in items if batches.metadata(item).get('pilot_hold') and batches.status(item) == 'queued']
+            if guidance and any(len(item.subject + '\nReviewed guidance: ' + guidance) > 2000 for item in held):
+                return fail(request, 'An instruction plus guidance exceeds 2,000 characters. Shorten the guidance.', 400)
+            for item in items:
+                data = batches.metadata(item)
+                if data.pop('pilot_hold', False):
+                    data.pop('paused', None)
+                    data['pilot_released_at'] = timezone.now().isoformat()
+                    if guidance and item in held:
+                        data['instruction_before_pilot_review'] = item.subject
+                        data['reviewed_guidance'] = guidance
+                        data['guidance_approved_by'] = request.user.pk
+                        item.subject += '\nReviewed guidance: ' + guidance
+                        item.prompt = images.prompt_for(item.subject, item.style_description)
+                    item.save(update_fields=['usage', 'subject', 'prompt'])
+        else:
+            batches.update_waiting(batches.waiting(rows), operation)
+        if operation in {'resume', 'release-pilot'}:
             transaction.on_commit(lambda: batches.queue(batch_id), robust=True)
     return redirect(batch_url(dictionary, batch_id))
