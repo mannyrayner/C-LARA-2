@@ -52,6 +52,16 @@ def authority(port):
         raise Conflict('Enable Picture descriptions, Learn from a photo and supported spoken audio in Settings first.')
 
 
+def picture_parent(picture):
+    # A generated picture credits its style in the custody graph, but is not
+    # a copy of that style picture. Keep real copy edges for deduplication.
+    if (picture.provenance.get('origin') == 'generated' and
+            picture.provenance.get('role') == 'entry_image' and
+            picture.shared_from_id == picture.provenance.get('source_style_id')):
+        return None
+    return picture.shared_from_id
+
+
 def picture_root(picture, parents):
     pk, seen = picture.pk, set()
     while pk in parents and parents[pk] and pk not in seen:
@@ -71,14 +81,15 @@ def _described_roots(dictionary):
     if loaded:
         images = [p for p in loaded.parts.values() if p.kind == 'image' and
             p.status in ['accepted','pending'] and not p.entry.archived]
-        parents = {p.pk:p.shared_from_id for p in loaded.parts.values() if p.kind == 'image'}
+        parents = {p.pk:picture_parent(p) for p in loaded.parts.values() if p.kind == 'image'}
         sentence_ids = {p.entry_id for p in loaded.parts.values() if p.entry.entry_type == 'sentence' and
             not p.entry.archived and p.kind == 'text' and p.text_field == 'word' and p.word and
             (p.status == 'pending' or p.status == 'accepted' and p.pk == p.entry.current_text_id)}
         return images, parents, {picture_root(p,parents) for p in images if p.entry_id in sentence_ids}
     images = list(Contribution.objects.filter(entry__dictionary=dictionary,kind='image',
         status__in=['accepted','pending'],entry__archived=False))
-    parents = dict(Contribution.objects.filter(entry__dictionary=dictionary,kind='image').values_list('pk','shared_from_id'))
+    parents = {p.pk:picture_parent(p) for p in Contribution.objects.filter(
+        entry__dictionary=dictionary,kind='image').only('pk','shared_from_id','provenance')}
     sentence_ids = set(Contribution.objects.filter(entry__dictionary=dictionary,entry__entry_type='sentence',
         entry__archived=False,kind='text',text_field='word').filter(
             Q(status='pending') | Q(status='accepted',pk=F('entry__current_text_id'))).exclude(word='').values_list('entry_id',flat=True))

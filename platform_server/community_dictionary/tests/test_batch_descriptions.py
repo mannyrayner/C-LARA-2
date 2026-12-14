@@ -80,6 +80,37 @@ class BatchDescriptionTests(TestCase):
         a=self.save(first);b=self.save(second)
         self.assertNotEqual(a.pk,b.pk);self.assertEqual(self.quote().items.count(),0)
 
+    def test_generated_scenes_sharing_style_are_distinct_but_real_copies_are_not(self):
+        style_entry = self.picture()
+        style = style_entry.contributions.get(kind='image')
+        style_entry.archived = True
+        style_entry.save(update_fields=['archived'])
+        first, second, copied = [self.picture() for _ in range(3)]
+        images = [entry.contributions.get(kind='image') for entry in (first, second, copied)]
+        for image in images[:2]:
+            image.shared_from = style
+            image.provenance = {'origin': 'generated', 'role': 'entry_image',
+                                'source_style_id': style.pk}
+            image.save(update_fields=['shared_from', 'provenance'])
+        # Copies may retain generated provenance, but point to the actual scene.
+        images[2].shared_from = images[0]
+        images[2].provenance = images[0].provenance
+        images[2].save(update_fields=['shared_from', 'provenance'])
+        run = self.quote(image_status='accepted')
+        self.assertEqual(run.items.count(), 2)
+        self.assertEqual(set(run.items.values_list('source_image_id', flat=True)),
+                         {images[0].pk, images[1].pk})
+        # Completing one scene must not suppress another scene using its style.
+        run = self.approve(run)
+        self.process(run)
+        self.save(run.items.get(source_image_id=images[0].pk))
+        run.items.filter(source_image_id=images[1].pk).update(needs_attention=True)
+        self.assertNotEqual(batch.picture_root(images[0], batch.described_roots(self.dictionary)[1]),
+                            batch.picture_root(images[1], batch.described_roots(self.dictionary)[1]))
+        # The custody links themselves have not been changed.
+        images[0].refresh_from_db()
+        self.assertEqual(images[0].shared_from_id, style.pk)
+
     def test_word_label_is_a_hint_not_a_sentence_and_author_is_preserved(self):
         entry=self.picture(pending=True,meaning='Our cat on the sofa')
         original=entry.contributions.get(kind='image');hint=entry.contributions.get(text_field='meaning')
