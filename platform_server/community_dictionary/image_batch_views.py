@@ -96,7 +96,7 @@ def start(request, pk):
         except ValueError as exc:
             raise Http404 from exc
         items = batches.studies(dictionary, request.user, retry_id).filter(entry__archived=False)
-        initial['instructions'] = '\n'.join(f'{item.entry_id} | {item.subject}' for item in items
+        initial['instructions'] = '\n'.join(f"{item.entry_id} | {' '.join(item.subject.splitlines())}" for item in items
             if batches.status(item) in RETRYABLE and item.subject)
     can_extra = is_owner(request.user, dictionary) and settings.COMMUNITY_DICTIONARY_IMAGE_DAILY_LIMIT > 0
     form = BatchForm(request.POST if request.method == 'POST' else None, initial=initial)

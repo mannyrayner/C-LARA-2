@@ -137,6 +137,25 @@ class ImageBatchTests(TestCase):
         self.assertContains(state, f'{self.entries[0].pk} | Show a Plum')
         self.assertContains(state, f'{self.entries[2].pk} | Show a Fig')
 
+    def test_retry_prefill_round_trips_saved_multiline_guidance(self):
+        self.submit(guidance='Keep the same clothes.')
+        batch = self.batch()
+        receipt, _ = batches.claim(batch)
+        ImageStudy.objects.filter(pk=receipt.pk).update(
+            created_at=timezone.now() - batches.ORPHAN_AFTER - timedelta(seconds=1))
+        response = self.client.get(self.url('image-batches'), {'retry': batch})
+        form = response.context['form']
+        self.assertIn('Reviewed guidance:', form.initial['instructions'])
+        self.assertEqual(len(form.initial['instructions'].splitlines()), 1)
+        from community_dictionary.image_batch_views import BatchForm
+        parsed = BatchForm({'instructions': form.initial['instructions'],
+            'ceiling': '0.50', 'style_id': self.dictionary.image_style_id,
+            'policy_revision': self.dictionary.image_generation_revision,
+            'image_consent': 'on'})
+        self.assertTrue(parsed.is_valid(), parsed.errors)
+        self.assertEqual(list(parsed.cleaned_data['instructions']), [receipt.entry_id])
+        self.assertEqual(ImageStudy.objects.count(), 3)
+
     def test_budget_checked_on_creation_and_after_provider_usage(self):
         self.assertContains(self.submit(ceiling='1.49'), 'require at least')
         self.assertFalse(ImageStudy.objects.exists())
