@@ -212,3 +212,34 @@ class PostgreSQLRaceTests(Fixtures, TransactionTestCase):
                 replay.assert_not_called()
         self.assertEqual(AIUsageCharge.objects.count(),4)
         self.assertEqual(len(entered),2)
+
+
+class PilotReleaseDatabaseTests(Fixtures, TestCase):
+    """Also run in the existing PostgreSQL CI job: nullable entry joins are real."""
+
+    def test_release_checks_reviews_before_unlocking_held_rows(self):
+        import uuid
+        from django.urls import reverse
+        from community_dictionary import image_batches as batches
+        batch = uuid.uuid4()
+        entry = Entry.objects.create(dictionary=self.a, created_by=self.owner, word='Boat')
+        pilot = self.receipt(entry=entry, usage={batches.KEY: {
+            'id': str(batch), 'state': 'queued', 'position': 0, 'pilot_size': 1}})
+        held = self.receipt(entry=None, usage={batches.KEY: {
+            'id': str(batch), 'state': 'queued', 'position': 1, 'pilot_size': 1,
+            'pilot_hold': True, 'paused': 'Review pilot'}})
+        self.client.force_login(self.owner)
+        url = reverse('community_dictionary:image-batch-action', args=[self.a.pk, batch])
+        with patch.object(batches, 'queue') as queue:
+            response = self.client.post(url, {'action': 'release-pilot'})
+            self.assertEqual(response.status_code, 409)
+            held.refresh_from_db()
+            self.assertTrue(batches.metadata(held)['pilot_hold'])
+            queue.assert_not_called()
+            pilot.usage[batches.KEY]['reviews'] = [{
+                'preference': 'current', 'snapshot': batches.snapshot(entry)}]
+            pilot.save(update_fields=['usage'])
+            response = self.client.post(url, {'action': 'release-pilot'})
+            self.assertEqual(response.status_code, 302)
+            held.refresh_from_db()
+            self.assertNotIn('pilot_hold', batches.metadata(held))

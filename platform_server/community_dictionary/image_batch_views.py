@@ -96,7 +96,7 @@ def start(request, pk):
         except ValueError as exc:
             raise Http404 from exc
         items = batches.studies(dictionary, request.user, retry_id).filter(entry__archived=False)
-        initial['instructions'] = '\n'.join(f'{item.entry_id} | {item.subject}' for item in items
+        initial['instructions'] = '\n'.join(f"{item.entry_id} | {' '.join(item.subject.splitlines())}" for item in items
             if batches.status(item) in RETRYABLE and item.subject)
     can_extra = is_owner(request.user, dictionary) and settings.COMMUNITY_DICTIONARY_IMAGE_DAILY_LIMIT > 0
     form = BatchForm(request.POST if request.method == 'POST' else None, initial=initial)
@@ -258,7 +258,9 @@ def action(request, pk, batch_id):
         if operation not in {'resume', 'pause', 'cancel', 'release-pilot'}:
             return fail(request, 'Choose a batch action.', 400)
         if operation == 'release-pilot':
-            items = list(rows.select_for_update().select_related('entry'))
+            # entry is nullable: PostgreSQL cannot lock the outer-joined side.
+            # Lock batch receipts, not the nullable joined entry rows.
+            items = list(rows.select_for_update(of=('self',)).select_related('entry'))
             pilots = [item for item in items if batches.metadata(item)['position'] < batches.metadata(item).get('pilot_size', 0)]
             if not pilots or any(not batches.metadata(item).get('reviews') or
                     batches.metadata(item)['reviews'][-1]['preference'] == 'defer' or
