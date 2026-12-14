@@ -83,6 +83,28 @@ def check():
             request.user = owner
             response = views.detail(request, dictionary.pk, batch)
             require(response.status_code == 200 and b'Review preview' in response.content)
+            # Exercise the new diagnostic using a fixed failure, never a provider.
+            model, _, personal, estimate = batches.images.configuration(owner)
+            failure_batch = batches.create(dictionary, owner, style, {first.pk: first},
+                {first.pk: 'Synthetic failed request'}, model=model, personal=personal,
+                estimate=estimate, ceiling=estimate, extra=False)
+
+            def synthetic_failure(study, key):
+                raise RuntimeError('synthetic-private-detail')
+
+            try:
+                batches.run(failure_batch, generate=synthetic_failure)
+            except RuntimeError:
+                pass
+            else:
+                require(False)
+            failed = batches.studies(dictionary, owner, failure_batch).get()
+            diagnostic = batches.metadata(failed)['worker_failure']
+            require(diagnostic['phase'] == 'provider_call'
+                    and diagnostic['category'] == 'RuntimeError' and not failed.accounted)
+            response = views.detail(request, dictionary.pk, failure_batch)
+            require(response.status_code == 200 and b'Recorded worker failure' in response.content
+                    and b'synthetic-private-detail' not in response.content)
             transaction.set_rollback(True)
     finally:
         for path in paths:

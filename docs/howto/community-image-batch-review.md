@@ -50,3 +50,18 @@ No live-content pilot or production release is implicit in merging this change.
 For experiments, preserve the first results and freeze the workflow before a
 separate transfer text; do not present familiar or previously attempted works as
 unseen to the model.
+
+## Interrupted-worker diagnostics
+
+A caught worker exception now retains a best-effort stage, timestamp and an
+allowlisted exception category on the existing private receipt. Returned token
+counts are retained separately for investigation if accounting or saving rolled
+back. Viewing this information does not retry a request or apply a charge; these
+counts do not themselves establish billing or image delivery. Error messages,
+tracebacks, credentials and provider bodies are never retained by this diagnostic.
+
+The local Django-Q compatibility layer uses in-memory daemon threads rather than
+a durable Django-Q task-results table. A process kill can therefore still leave
+an unknown result without a diagnostic. Older interrupted attempts cannot be
+reconstructed by this change. Diagnose them from existing operational evidence;
+never infer that an absent receipt means the provider did no work.

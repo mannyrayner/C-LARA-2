@@ -188,34 +188,64 @@ def claim(batch_id):
     return study, key
 
 
+
+# Only stable exception categories are shown, never exception messages/tracebacks.
+SAFE_FAILURES = {'RuntimeError', 'ValueError', 'TypeError', 'KeyError', 'TimeoutError',
+    'OperationalError', 'IntegrityError', 'DataError', 'InterfaceError', 'DatabaseError',
+    'ConnectionError', 'ReadTimeout', 'ConnectTimeout', 'APITimeoutError', 'APIConnectionError'}
+
+
+def record_worker_failure(study_id, phase, error, usage):
+    """Best-effort receipt after rollback; no re-accounting or provider replay."""
+    try:
+        with transaction.atomic():
+            row = ImageStudy.objects.select_for_update().get(pk=study_id)
+            data = metadata(row)
+            data['worker_failure'] = {'phase': phase,
+                'category': type(error).__name__ if type(error).__name__ in SAFE_FAILURES else 'Unclassified worker failure',
+                'at': timezone.now().isoformat(),
+                'returned_usage': {k: v for k, v in usage.items()
+                    if k in {'prompt_tokens', 'completion_tokens', 'total_tokens'}
+                    and type(v) is int and 0 <= v <= 1000000000}}
+            row.save(update_fields=['usage'])
+    except Exception:
+        logger.warning('Could not retain safe failure diagnostic for image study %s', study_id)
+
+
 def run(batch_id, *, generate=None):
     claimed = claim(batch_id)
     if claimed is None:
         return
     study, key = claimed
-    paths = []
+    paths, usage = [], {}
+    phase = 'provider_call'
     try:
         prepared, usage, failure = (generate or images.generate)(study, key)
         with transaction.atomic():
             dictionary = Dictionary.objects.select_for_update().get(pk=study.dictionary_id)
             receipt = ImageStudy.objects.select_for_update().select_related('user').get(pk=study.pk)
+            phase = 'accounting'
             images.account(receipt, usage)
             data = metadata(receipt)
             receipt.failure_code = failure
+            phase = 'source_validation'
             from .image_views import can_save
             if receipt.status != 'processing' or not can_save(receipt, dictionary):
                 data['state'] = 'stale'
                 receipt.status = 'discarded'
                 receipt.subject = receipt.style_description = receipt.prompt = ''
             elif prepared:
+                phase = 'media_write'
                 for field, value in write_upload(prepared, dictionary.pk, paths).items():
                     setattr(receipt, field, value)
                 data.update(state='ready', generated_at=timezone.now().isoformat())
                 receipt.status = 'ready'
             else:
                 data['state'], receipt.status = 'failed', 'failed'
+            phase = 'receipt_save'
             receipt.save()
-    except Exception:
+    except Exception as exc:
+        record_worker_failure(study.pk, phase, exc, usage)
         for path in paths:
             delete_file(path)
         raise
