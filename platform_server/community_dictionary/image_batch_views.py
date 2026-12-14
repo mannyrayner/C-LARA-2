@@ -258,7 +258,9 @@ def action(request, pk, batch_id):
         if operation not in {'resume', 'pause', 'cancel', 'release-pilot'}:
             return fail(request, 'Choose a batch action.', 400)
         if operation == 'release-pilot':
-            items = list(rows.select_for_update().select_related('entry'))
+            # entry is nullable: PostgreSQL cannot lock the outer-joined side.
+            # Lock batch receipts, not the nullable joined entry rows.
+            items = list(rows.select_for_update(of=('self',)).select_related('entry'))
             pilots = [item for item in items if batches.metadata(item)['position'] < batches.metadata(item).get('pilot_size', 0)]
             if not pilots or any(not batches.metadata(item).get('reviews') or
                     batches.metadata(item)['reviews'][-1]['preference'] == 'defer' or
