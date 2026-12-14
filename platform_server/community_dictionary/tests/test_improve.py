@@ -59,6 +59,49 @@ class ImproveTests(TestCase):
         self.client.post(self.url('improve-start',self.entry.pk),{'quote':page.context['form']['quote'].value()})
         self.assertFalse(PictureCapture.objects.exists());self.analyser.assert_not_called()
 
+
+    def test_pending_continue_posts_rendered_receipt_and_replay_queues_once(self):
+        from html.parser import HTMLParser
+
+        study = self.start()
+        self.queue.reset_mock()
+        action = self.url('improve-action', study.pk)
+
+        class PendingForm(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.inside = False
+                self.fields = {}
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == 'form':
+                    self.inside = attrs.get('action') == action
+                if self.inside and tag == 'input' and attrs.get('name'):
+                    self.fields[attrs['name']] = attrs.get('value', '')
+                if self.inside and tag == 'button' and attrs.get('name'):
+                    self.fields[attrs['name']] = attrs.get('value', '')
+
+            def handle_endtag(self, tag):
+                if tag == 'form':
+                    self.inside = False
+
+        parser = PendingForm()
+        page = self.client.get(self.url('improve-detail', study.pk))
+        parser.feed(page.content.decode())
+        self.assertEqual(parser.fields.get('action'), 'continue')
+        self.assertTrue(parser.fields.get('submission_id'))
+        with self.captureOnCommitCallbacks(execute=True):
+            first = self.client.post(action, parser.fields)
+            repeated = self.client.post(action, parser.fields)
+        self.assertEqual(first.status_code, 302, first.content[:700])
+        self.assertEqual(repeated.url, first.url)
+        self.assertEqual(first.url, self.url('improve-detail', study.pk))
+        self.queue.assert_called_once_with(study.pk)
+        self.analyser.assert_not_called()
+        study.refresh_from_db()
+        self.assertEqual(study.status, 'waiting')
+
     def test_native_correction_is_supplied_and_no_wording_changes_until_approval(self):
         original=(self.entry.word,self.entry.meaning,self.entry.current_text_id,self.entry.current_meaning_id)
         study=self.ready();self.entry.refresh_from_db()
