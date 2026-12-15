@@ -12,16 +12,20 @@ import re
 import unicodedata
 
 
-def tokens(text):
+def tokens(text, granularity='words'):
     text = unicodedata.normalize('NFKC', text).casefold().replace('’', "'")
+    if granularity == 'characters':
+        return list(''.join(re.findall(r"[^\W_]+", text, re.UNICODE)))
     return re.findall(r"[^\W_]+(?:'[^\W_]+)*", text, re.UNICODE)
 
 
-def align(segments, words):
+def align(segments, words, granularity='words'):
+    if granularity not in {'words', 'characters'}:
+        raise ValueError('Unknown granularity')
     source, ranges = [], []
     for segment in segments:
         start = len(source)
-        source.extend(tokens(segment['text']))
+        source.extend(tokens(segment['text'], granularity))
         if len(source) == start:
             raise ValueError('Empty source segment')
         ranges.append((start, len(source)))
@@ -32,7 +36,7 @@ def align(segments, words):
         if not all(math.isfinite(v) for v in (start, end)) or start < 0 or end < start or start < previous_start:
             raise ValueError('ASR timestamps must be finite, nonnegative and monotone')
         previous_start = start
-        ts = tokens(word['word'])
+        ts = tokens(word['word'], granularity)
         recognized.extend(ts)
         origin.extend([index] * len(ts))
     n, m = len(source), len(recognized)
@@ -80,6 +84,16 @@ def align(segments, words):
         if local:
             issues.append('recognition_or_text_mismatch')
         anchored = first in mapping and stop-1 in mapping
+        if anchored and granularity == 'characters':
+            # Require the complete boundary words, not coincidental first/last
+            # letters. Spacing and apostrophe differences may cross ASR items.
+            edge_words = tokens(segment['text'])
+            left = len(tokens(edge_words[0], 'characters'))
+            right = len(tokens(edge_words[-1], 'characters'))
+            for lo, hi in ((first, first+left), (stop-right, stop)):
+                aligned = [mapping.get(k) for k in range(lo, hi)]
+                if any(k is None for k in aligned) or aligned != list(range(aligned[0], aligned[0]+hi-lo)):
+                    anchored = False
         if not anchored:
             issues.append('missing_exact_boundary_anchor')
         if ambiguous:
@@ -101,8 +115,9 @@ def align(segments, words):
         results.append({'id': segment['id'], 'text': segment['text'], 'start': start_time,
                         'end': end_time, 'issues': issues, 'mismatches': local,
                         'status': 'needs_review' if issues else 'candidate_needs_listening'})
-    return {'schema': 1, 'method': 'semiglobal_token_edit_distance', 'edit_cost': cost,
-            'reference_tokens': n, 'edit_rate': cost/n, 'ambiguous': ambiguous,
+    return {'schema': 1, 'method': 'semiglobal_edit_distance', 'granularity': granularity, 'edit_cost': cost,
+            'reference_units': n, 'reference_tokens': sum(len(tokens(s['text'])) for s in segments),
+            'edit_rate': cost/n, 'edit_rate_unit': granularity, 'ambiguous': ambiguous,
             'publication_ready': False, 'segments': results}
 
 
@@ -111,6 +126,7 @@ if __name__ == '__main__':
     parser.add_argument('segments', type=Path)
     parser.add_argument('asr', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--granularity', choices=['words', 'characters'], default='words')
     args = parser.parse_args()
-    result = align(json.loads(args.segments.read_text()), json.loads(args.asr.read_text())['words'])
+    result = align(json.loads(args.segments.read_text()), json.loads(args.asr.read_text())['words'], args.granularity)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')

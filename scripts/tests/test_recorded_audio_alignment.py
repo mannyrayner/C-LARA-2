@@ -47,6 +47,22 @@ class AlignmentTests(unittest.TestCase):
         self.assertIn('overlapping_boundary_timestamps', r['segments'][0]['issues'])
         self.assertEqual(r['segments'][1]['start'], 2)
 
+    def test_character_mode_handles_contractions_and_joined_words(self):
+        text = "buio d'inferno aspro pelo m'offerse"
+        r = module.align([{'id':1,'text':text}], heard("buio d inferno aspropelo m offerse"), 'characters')
+        self.assertEqual(r['edit_cost'], 0)
+        self.assertEqual(r['segments'][0]['start'], 0)
+        self.assertEqual(r['segments'][0]['text'], text)
+
+    def test_character_mode_does_not_invent_time_inside_merged_asr_item(self):
+        r = module.align([{'id':1,'text':'aspro'},{'id':2,'text':'pelo'}], heard('aspropelo'), 'characters')
+        self.assertIn('shared_asr_item_at_end', r['segments'][0]['issues'])
+        self.assertIn('shared_asr_item_at_start', r['segments'][1]['issues'])
+
+    def test_character_mode_requires_full_boundary_word(self):
+        r = module.align([{'id':1,'text':'begin middle finish'}], heard('bad middle finish'), 'characters')
+        self.assertIsNone(r['segments'][0]['start'])
+
 
 if __name__ == '__main__':
     unittest.main()
