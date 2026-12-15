@@ -2,7 +2,8 @@
 
 Status: partial implementation. The shared aligner, Audacity label import and
 reviewed-recording pipeline/HTML compilation are implemented and tested locally.
-Native editor workflow and deployment remain outstanding.
+Source decoding and reviewed clip extraction are also implemented in the shared
+service. Native editor workflow and deployment remain outstanding.
 
 ## Intended behaviour
 
@@ -41,6 +42,16 @@ explicit final `__end__` marker. This route requires no ASR. Imported times rema
 review proposals; manual labels alone do not prove that the audio matches the
 words. The existing recognition-based aligner is now in
 `pipeline.audio_alignment`, with the original CLI retained as a wrapper.
+
+`pipeline.recorded_audio_media.extract_reviewed_recording` validates a local
+audio-only source against its reviewed SHA-256, decodes it, checks all approved
+intervals against the measured duration, and creates a new private source/clip
+directory. The service forces the expected input format, restricts protocols,
+retains source bytes, verifies extracted WAV durations, and writes the manifest
+only after every clip passes validation. Existing destinations are never
+overwritten; failed new imports are removed. Calling web views still need
+permission checks, upload limits, private media serving and durable request
+idempotency. No recognition is performed by this extraction path.
 
 ## Indigenous-language route
 
@@ -101,7 +112,9 @@ publication of private study material is outside this initial integration.
 
 ## Remaining work
 
-Native workflow, shared pipeline interface, migrations where required, compiler
-and parallel-reading support, browser acceptance, merge and deployment are all
-still outstanding. The offline prototype and a review document do not establish
+Native upload/review workflow, Django settings/migrations where required,
+parallel-reading support, Community Dictionaries attachment, browser acceptance,
+merge and deployment remain outstanding. The shared pipeline, compiler and
+source-extraction foundations are implemented; they are not a deployed native
+workflow. The offline prototype and a review document do not establish
 that any of these have shipped.
