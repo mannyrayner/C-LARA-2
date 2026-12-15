@@ -45,16 +45,15 @@ def create(source, user, name):
     from .learning import copy_level
     copy_level(source, target)
     entry_ids = {p.entry_id for p in originals}
-    entries = {}
-    for old in source.entries.filter(pk__in=entry_ids, archived=False).order_by('pk'):
-        entries[old.pk] = Entry.objects.create(dictionary=target, created_by=user,
-            entry_type=old.entry_type, created_at=old.created_at)
-    parts = {}
-    for old in originals:
-        parts[old.pk] = Contribution.objects.create(entry=entries[old.entry_id],
+    old_entries = list(source.entries.filter(pk__in=entry_ids, archived=False).order_by('pk'))
+    copied_entries = Entry.objects.bulk_create([Entry(dictionary=target, created_by=user,
+        entry_type=old.entry_type, created_at=old.created_at) for old in old_entries], batch_size=500)
+    entries = dict(zip((old.pk for old in old_entries), copied_entries))
+    copied_parts = Contribution.objects.bulk_create([Contribution(entry=entries[old.entry_id],
             author_id=old.author_id, controlled_by_id=controller(old), status='accepted',
             shared_from=old, created_at=old.created_at,
-            **{key:getattr(old,key) for key in COPY_FIELDS})
+            **{key:getattr(old,key) for key in COPY_FIELDS}) for old in originals], batch_size=500)
+    parts = dict(zip((old.pk for old in originals), copied_parts))
     for old in originals:
         new = parts[old.pk]
         metadata = deepcopy(old.provenance)
@@ -74,12 +73,13 @@ def create(source, user, name):
         # retains the original clip's custody/withdrawal chain.
         if old.kind == 'audio' and old.shared_from_id in parts:
             new.shared_from = parts[old.shared_from_id]
-        new.save(update_fields=['provenance','shared_from'])
-        ContributionDependency.objects.get_or_create(source=old, derived=new)
-    for dep in ContributionDependency.objects.filter(derived_id__in=parts).order_by('pk'):
-        ContributionDependency.objects.get_or_create(source=parts.get(dep.source_id,dep.source),
-                                                     derived=parts[dep.derived_id])
-    for old in source.entries.filter(pk__in=entries):
+    Contribution.objects.bulk_update(copied_parts, ['provenance','shared_from'], batch_size=500)
+    dependencies = {(old.pk, parts[old.pk].pk) for old in originals}
+    for source_id, derived_id in ContributionDependency.objects.filter(derived_id__in=parts).values_list('source_id','derived_id'):
+        dependencies.add((parts[source_id].pk if source_id in parts else source_id, parts[derived_id].pk))
+    ContributionDependency.objects.bulk_create([ContributionDependency(source_id=s,derived_id=d)
+        for s,d in sorted(dependencies)], batch_size=500, ignore_conflicts=True)
+    for old in old_entries:
         new = entries[old.pk]
         for field, pointer, counter in [('word','current_text','text_version'),
                 ('meaning','current_meaning','meaning_version'),('category','current_category','category_version')]:
@@ -90,15 +90,18 @@ def create(source, user, name):
                 setattr(new,field,getattr(copied,field))
                 setattr(new,counter,getattr(old,counter))
         new.selected_image = parts.get(old.selected_image_id)
-        new.save()
-    for link in SentenceWord.objects.filter(sentence_text_id__in=parts,word_text_id__in=parts,word_entry_id__in=entries):
-        SentenceWord.objects.create(sentence_text=parts[link.sentence_text_id],
-            word_entry=entries[link.word_entry_id],word_text=parts[link.word_text_id],surface=link.surface)
+    Entry.objects.bulk_update(copied_entries,['current_text','current_meaning','current_category',
+        'word','meaning','category','text_version','meaning_version','category_version','selected_image'],batch_size=500)
+    SentenceWord.objects.bulk_create([SentenceWord(sentence_text=parts[link.sentence_text_id],
+        word_entry=entries[link.word_entry_id],word_text=parts[link.word_text_id],surface=link.surface)
+        for link in SentenceWord.objects.filter(sentence_text_id__in=parts,word_text_id__in=parts,word_entry_id__in=entries)],batch_size=500)
+    image_links = []
     for link in ImageWordLink.objects.filter(image_id__in=parts,word_entry_id__in=entries):
         if link.sentence_text_id and link.sentence_text_id not in parts:
             continue
-        ImageWordLink.objects.create(image=parts[link.image_id],word_entry=entries[link.word_entry_id],
-            sentence_text=parts.get(link.sentence_text_id),created_by=user)
+        image_links.append(ImageWordLink(image=parts[link.image_id],word_entry=entries[link.word_entry_id],
+            sentence_text=parts.get(link.sentence_text_id),created_by=user))
+    ImageWordLink.objects.bulk_create(image_links,batch_size=500)
     from .lemma_images import basis as lemma_basis, current as lemma_current
     for row in LemmaImage.objects.filter(entry_id__in=entries,status__in=['ready','none','removed']).select_related('entry__dictionary'):
         if not lemma_current(row):
