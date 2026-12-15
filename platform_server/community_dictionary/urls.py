@@ -9,7 +9,7 @@ from .deployment_health import health as deployment_health
 from . import evaluation_views, mwe_audio, audio_evaluation_views
 from . import batch_views, public_views, discovery_views, profile_views, public_practice, workflow_views
 from . import audio_views, photo_views, views, lexicon_views, collection_views, participation_views
-from . import image_batch_views, image_views, practice_views, port_views, capture_views, image_copy, capture_limit_views, picture_practice_views
+from . import cloning, image_batch_views, image_views, practice_views, port_views, capture_views, image_copy, capture_limit_views, picture_practice_views
 from . import writing_views, guided_views, form_jobs, homograph_experiments, audio_review, audio_review_pages, refresh_views
 from . import improve_views
 from . import lemma_image_views
@@ -133,6 +133,7 @@ urlpatterns = [
     path('<int:pk>/practise/describe/<uuid:study_id>/pronunciation/<int:clip_id>/', picture_practice_views.help_audio, name='picture-practice-help-audio'),
     path('<int:pk>/practise/data/', practice_views.data, name='practice-data'),
     path('<int:pk>/practise/media/<int:contribution_id>/', practice_views.media, name='practice-media'),
+    path('<int:pk>/clone/', cloning.clone_view, name='private-clone'),
     path('<int:pk>/settings/copy-images/', image_copy.copy_view, name='image-only-copy'),
     path('<int:pk>/settings/', views.dictionary_settings, name='settings'),
     path('<int:pk>/tools/', views.dictionary_tools, name='tools'),

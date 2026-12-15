@@ -9,6 +9,7 @@
 <p>{% translate "Suggest sentences for pictures that do not yet have them, then build their vocabulary. Review each stage or accept all ready suggestions." %}</p>
 <a class="button secondary" href="{% url 'community_dictionary:batch-descriptions' dictionary.pk %}">{% translate "Add missing sentences" %}</a>
 </section>{% endif %}
+<section class="panel"><h2>{% translate "Private copy" %}</h2><p>{% translate "Make an editable private copy of accepted reading material without generating it again." %}</p><a class="button secondary" href="{% url 'community_dictionary:private-clone' dictionary.pk %}">{% translate "Create a private copy" %}</a></section>
 <section class="panel"><h2>{% translate "Language versions" %}</h2>
 <a class="button secondary" href="{% url 'community_dictionary:port-start' dictionary.pk %}">{% translate "Create a version in another language" %}</a>
 {% if dictionary.language_port and not dictionary.is_simple %}<p><a class="button secondary" href="{% url 'community_dictionary:port-vocabulary' dictionary.language_port.source_id dictionary.language_port.pk %}">{% translate "Build or update vocabulary from accepted sentences" %}</a></p><p><a href="{% url 'community_dictionary:port-update' dictionary.language_port.source_id dictionary.language_port.pk %}">{% translate "Update this version from its source dictionary" %}</a></p>{% endif %}

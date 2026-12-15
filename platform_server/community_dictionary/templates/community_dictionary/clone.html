@@ -1,0 +1,10 @@
+{% extends 'community_dictionary/base.html' %}{% load i18n %}
+{% block title %}{% translate 'Create a private copy' %}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ dictionary.name }}</p><h1>{% translate 'Create a private copy' %}</h1>
+<section class="panel"><p>{% translate 'Copy accepted words, sentences, translations, categories, pictures, recordings, vocabulary links and reading order. The copy starts private and only you have access until you invite members.' %}</p>
+<p>{% translate 'Edits in the copy do not edit the original. Attribution and content custody remain connected: withdrawing original material also withdraws its copies. Existing media are reused, without AI requests or API charges.' %}</p>
+<p>{% translate 'Discussions, drafts, practice attempts, members, spending permissions and jobs are not copied. New image generation and automatic word pictures start off.' %}</p>
+<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="submission_id" value="{{ submission_id }}">{{ form.as_p }}<button>{% translate 'Create private copy' %}</button></form>
+<p><a href="{% url 'community_dictionary:tools' dictionary.pk %}">{% translate 'Back to Tools' %}</a></p></section>
+{% endblock %}
