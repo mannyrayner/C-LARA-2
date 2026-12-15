@@ -1,10 +1,13 @@
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from . import views
-from . import account_views, email_reset_views
+from . import account_views, email_reset_views, recorded_views
 from .authentication_forms import LoginForm
 
 urlpatterns = [
+    path("projects/<int:pk>/recordings/", recorded_views.home, name="recording-home"),
+    path("projects/<int:pk>/recordings/<uuid:review_id>/", recorded_views.review, name="recording-review"),
+    path("projects/<int:pk>/recordings/<uuid:review_id>/source/", recorded_views.source, name="recording-source"),
     path("accounts/password/reset/", include(email_reset_views.patterns())),
     path("accounts/login/", auth_views.LoginView.as_view(template_name="projects/login.html", authentication_form=LoginForm), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),

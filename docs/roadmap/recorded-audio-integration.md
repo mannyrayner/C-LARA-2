@@ -3,7 +3,8 @@
 Status: partial implementation. The shared aligner, Audacity label import and
 reviewed-recording pipeline/HTML compilation are implemented and tested locally.
 Source decoding and reviewed clip extraction are also implemented in the shared
-service. Native editor workflow and deployment remain outstanding.
+service. A first native project upload/timing-review page is implemented; its extraction/
+installation actions and deployment remain outstanding.
 
 ## Intended behaviour
 
@@ -52,6 +53,22 @@ only after every clip passes validation. Existing destinations are never
 overwritten; failed new imports are removed. Calling web views still need
 permission checks, upload limits, private media serving and durable request
 idempotency. No recognition is performed by this extraction path.
+
+## Native project review
+
+Project annotators and owners can upload a private original, retain reader/source
+credits and permission confirmation, and review the current grouped text. The
+page has editable times, passage/context playback and separate word-match/join
+judgements. Revision checks prevent simultaneous overwrite, changed text blocks
+old reviews, and each save retains the prior review rows and editor identity.
+Originals are stored outside public media and served only through an authenticated
+project-editor view. Uploads are bounded and format-restricted, but decoding and
+duration validation remain the extraction service's responsibility. An upload or
+saved review does not install narration or publish content.
+
+Pending: connect approved reviews to background extraction, durable import
+idempotency, project selection and recorded compilation. No ASR service is called
+by the native page; label/transcript proposal import remains to connect.
 
 ## Indigenous-language route
 
@@ -112,7 +129,7 @@ publication of private study material is outside this initial integration.
 
 ## Remaining work
 
-Native upload/review workflow, Django settings/migrations where required,
+Background extraction/import and project audio settings,
 parallel-reading support, Community Dictionaries attachment, browser acceptance,
 merge and deployment remain outstanding. The shared pipeline, compiler and
 source-extraction foundations are implemented; they are not a deployed native

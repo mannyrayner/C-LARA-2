@@ -1,0 +1,32 @@
+{% extends 'projects/base.html' %}
+{% block content %}
+<h1>Review recording: {{ project.title }}</h1>
+<p><a href="{% url 'recording-home' project.pk %}">All recordings</a></p>
+<p>Read by {{ recording.reader }}. Source: {{ recording.source_credit }}</p>
+<p>Set passage boundaries in seconds. Judge the spoken words separately from the join. A rough but usable join can be accepted. Saving these notes does not install or publish the recording; duration and decoding checks take place before extraction.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p role="status">Review saved.</p>{% endif %}
+{% if stale %}<p role="alert">The project text has changed; start a new review before importing audio.</p>{% endif %}
+<audio id="recording" controls preload="metadata" src="{% url 'recording-source' project.pk recording.pk %}"></audio>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}">
+<table><thead><tr><th>Text</th><th>Start</th><th>End</th><th>Listen</th><th>Words match?</th><th>Join</th></tr></thead><tbody>
+{% for row in recording.rows %}<tr data-row="{{ forloop.counter0 }}">
+<td>{{ row.page }}.{{ row.segment }} {{ row.text }}</td>
+<td><input aria-label="Start passage {{ forloop.counter }}" name="start_{{ forloop.counter0 }}" type="number" step="0.01" min="0" value="{{ row.start }}"></td>
+<td><input aria-label="End passage {{ forloop.counter }}" name="end_{{ forloop.counter0 }}" type="number" step="0.01" min="0" value="{{ row.end }}"></td>
+<td><button type="button" data-context="0">Play passage</button><button type="button" data-context="1.5">Play with context</button></td>
+<td><select aria-label="Words passage {{ forloop.counter }}" name="words_{{ forloop.counter0 }}"><option value="">Unchecked</option><option value="yes" {% if row.words == 'yes' %}selected{% endif %}>Yes</option><option value="no" {% if row.words == 'no' %}selected{% endif %}>No</option></select></td>
+<td><select aria-label="Join passage {{ forloop.counter }}" name="join_{{ forloop.counter0 }}"><option value="">Unchecked</option><option value="good" {% if row.join == 'good' %}selected{% endif %}>Good</option><option value="rough" {% if row.join == 'rough' %}selected{% endif %}>Rough but usable</option><option value="bad" {% if row.join == 'bad' %}selected{% endif %}>Needs repair</option></select></td>
+</tr>{% endfor %}</tbody></table><button type="submit">Save review notes</button></form>
+<script>
+(() => { const audio = document.getElementById('recording'); let stop = null;
+audio.addEventListener('timeupdate', () => { if (stop !== null && audio.currentTime >= stop) { audio.pause(); stop = null; } });
+document.querySelectorAll('[data-context]').forEach(button => button.addEventListener('click', () => {
+const row = button.closest('tr'), startField = row.querySelector('[name^="start_"]'), endField = row.querySelector('[name^="end_"]');
+if (!startField.value || !endField.value) return;
+const start = Number(startField.value), end = Number(endField.value), context = Number(button.dataset.context);
+if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return;
+stop = end + context; audio.currentTime = Math.max(0, start-context); audio.play().catch(() => {stop = null;});
+})); })();
+</script>
+{% endblock %}

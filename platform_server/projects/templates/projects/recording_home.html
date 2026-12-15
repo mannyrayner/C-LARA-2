@@ -1,0 +1,8 @@
+{% extends 'projects/base.html' %}
+{% block content %}
+<h1>Human recordings: {{ project.title }}</h1>
+<p><a href="{% url 'project-annotation-home' project.pk %}">Back to project</a></p>
+<p>Upload a recording to review against your grouped text. Recordings and review notes stay private to project editors. Saving a review does not replace narration or publish anything.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Start review</button></form>
+<ul>{% for item in reviews %}<li><a href="{% url 'recording-review' project.pk item.pk %}">{{ item.reader }} — {{ item.created_at }}</a></li>{% endfor %}</ul>
+{% endblock %}

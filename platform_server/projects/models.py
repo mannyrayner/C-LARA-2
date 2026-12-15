@@ -737,3 +737,29 @@ class ExerciseItem(models.Model):
 
     class Meta:
         ordering = ["order_index", "id"]
+
+
+from .recorded_storage import RecordingStorage
+
+
+def recording_source_path(instance, filename):
+    suffix = Path(filename).suffix.lower()
+    return f'project_{instance.project_id}/{instance.pk}/source{suffix}'
+
+
+class RecordingReview(models.Model):
+    """Private source and immutable text snapshot, with optimistic review edits."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='recording_reviews')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    source_file = models.FileField(storage=RecordingStorage(), upload_to=recording_source_path)
+    source_sha256 = models.CharField(max_length=64)
+    reader = models.CharField(max_length=200)
+    source_credit = models.TextField()
+    permission_confirmed = models.BooleanField(default=False)
+    text_snapshot = models.JSONField(default=dict)
+    rows = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=1)
+    history = models.JSONField(default=list)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
