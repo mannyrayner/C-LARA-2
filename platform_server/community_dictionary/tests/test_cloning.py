@@ -111,3 +111,13 @@ class PrivateCloneTests(TestCase):
         self.assertFalse(outdated_tts(clip,word,target))
         self.assertEqual(clip.shared_from_id,word.current_text_id)
         self.assertEqual(clip.provenance['source_meaning_id'],word.current_meaning_id)
+
+    def test_completed_vocabulary_does_not_become_a_new_processing_job(self):
+        from community_dictionary.models import VocabularyState, PortRun
+        from community_dictionary.port_vocabulary import VERSION, sentence_snapshot, current_state
+        VocabularyState.objects.create(sentence=self.sentence,recipe=VERSION,accepted_by=self.owner,
+            snapshot=sentence_snapshot(self.sentence),words=[{'entry':self.word.pk,'text':self.word.current_text_id,'meaning':self.word.current_meaning_id}])
+        target=cloning.create(self.source,self.owner,'Private')
+        sentence=target.entries.get(entry_type='sentence')
+        self.assertTrue(current_state(sentence))
+        self.assertEqual(PortRun.objects.count(),0)
