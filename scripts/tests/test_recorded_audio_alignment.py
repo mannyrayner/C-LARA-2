@@ -23,6 +23,9 @@ class AlignmentTests(unittest.TestCase):
         r = module.align([{'id': 1, 'text': 'Matilda told dreadful lies'}], heard('Matilda told dreadful'))
         self.assertIsNone(r['segments'][0]['end'])
         self.assertIn('missing_exact_boundary_anchor', r['segments'][0]['issues'])
+        self.assertFalse(r['segments'][0]['review_span']['boundary_complete'])
+        self.assertLess(r['segments'][0]['review_span']['matched_reference_units'],
+                        r['segments'][0]['review_span']['reference_units'])
 
     def test_repeated_complete_reading_is_ambiguous(self):
         r = module.align([{'id': 1, 'text': 'one two three'}], heard('one two three pause one two three'))

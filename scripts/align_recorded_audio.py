@@ -42,7 +42,7 @@ def align(segments, words, granularity='words'):
     n, m = len(source), len(recognized)
     if not n or not m:
         raise ValueError('Source and recognized words required')
-    if n * m > 25_000_000:
+    if n * m > 64_000_000:
         raise ValueError('Pilot limit exceeded: split input at verified anchors')
     # Semiglobal edit distance: unrelated recording introductions and endings
     # are free, but every reference token must be accounted for.
@@ -112,8 +112,19 @@ def align(segments, words, granularity='words'):
                 issues.append('shared_asr_item_at_start')
             if stop in mapping and origin[mapping[stop]] == b:
                 issues.append('shared_asr_item_at_end')
+        matched = [mapping[k] for k in range(first, stop) if k in mapping]
+        review_span = None
+        if matched:
+            review_span = {
+                'start': words[origin[matched[0]]]['start'],
+                'end': words[origin[matched[-1]]]['end'],
+                'matched_reference_units': len(matched),
+                'reference_units': stop-first,
+                'boundary_complete': anchored,
+                'warning': 'Matched span only; unmatched boundary text may be outside this interval.' if not anchored else 'Candidate only; inspect words and acoustic cuts.'}
         results.append({'id': segment['id'], 'text': segment['text'], 'start': start_time,
                         'end': end_time, 'issues': issues, 'mismatches': local,
+                        'review_span': review_span,
                         'status': 'needs_review' if issues else 'candidate_needs_listening'})
     return {'schema': 1, 'method': 'semiglobal_edit_distance', 'granularity': granularity, 'edit_cost': cost,
             'reference_units': n, 'reference_tokens': sum(len(tokens(s['text'])) for s in segments),
