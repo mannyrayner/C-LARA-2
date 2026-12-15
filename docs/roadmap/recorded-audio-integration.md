@@ -1,0 +1,82 @@
+# Recorded narration: native alignment, review and import
+
+Status: implementation plan; the current branch contains a tested offline aligner,
+not a deployed recording workflow.
+
+## Intended behaviour
+
+An editor supplies a source recording and authoritative, explicitly grouped text.
+The application presents proposed intervals beside that text, with candidate and
+context playback, recognition alternatives, editable boundaries and separate word
+match / join judgements. Approved clips can become narration in a dictionary or
+a C-LARA-2 project. A recording always follows its original wording; a parallel
+modern reading is a separate support layer.
+
+## Existing evidence and integration points
+
+`scripts/align_recorded_audio.py` implements review-only semiglobal alignment,
+including character matching for contractions and word divisions. Complete edge
+words are required for strict boundary proposals; an approximate matched span is
+separately exposed when an edge is incomplete. Tests cover introduction handling,
+missing edges, repeated readings, joined words and timestamp problems. A supplied
+recording can produce different results with different recognizers; model size
+alone does not establish which proposed transcription is preferable.
+
+C-LARA-2 `Project.audio_mode` currently supports `tts` and `none`. The new path
+must reach the pipeline and compiler, not merely introduce a settings label.
+Community Dictionaries already accepts uploaded recordings as contributions and
+can clone accepted text, media, vocabulary and reading sequences into a private
+copy. Reuse these ownership and dependency mechanisms.
+
+## Ordered implementation
+
+1. Put the alignment engine behind a reusable pipeline interface, retaining the
+   existing CLI as a wrapper and its current tests. Preserve original source
+   text and recognizer output; expose discrepancies rather than rewriting either.
+2. Add a native editor review/import workflow. Store the source recording,
+   reader/source credits, ordered text snapshot, recognizer identity, timestamps
+   and review state. Support already timestamped recognition as an import input;
+   recognition adapters must run outside a blocking web request. Existing results
+   remain usable without buying a new recognition pass. Show both default and
+   alternative cuts when supplied. Let reviewers adjust timing while retaining
+   the previous proposal and context playback.
+3. Add an explicit recorded-narration mode to C-LARA-2, with validated segment
+   identity/text hashes, imported clips and compiler support. Recompilation must
+   reuse imported recordings and must not silently replace them with TTS or
+   assign the original narration to a modern paraphrase. Missing/stale recordings
+   must be visible and repairable.
+4. Add original / light-edit / modern-reading support to the C-LARA-2 reading
+   presentation. Preserve verse numbering and user-supplied grouping, including
+   a final singleton. Keep grammar notes and interpretation distinguishable.
+   Attach existing relevant images through ordinary project media support.
+5. Exercise Community Dictionaries import on a cloned short work. Preserve the
+   original dictionary and use the clone's local entries and reading sequence;
+   reader credits and recording provenance travel with each imported clip.
+   Existing word audio and vocabulary should remain available. Publication and
+   discoverability are explicit actions after visitor checks.
+
+## Release and acceptance
+
+Use the existing feature branch and deployment controller: targeted local tests,
+CI, staging feature checks, then production promotion of the verified build.
+Deployment permission is distinct from evidence that installation succeeded.
+
+Required checks include unauthorized access and private-media protection,
+validation of finite monotone intervals and recording duration, source-text
+changes between review and import, repeat submission without duplicate imports,
+uncertain edge words remaining visible, current source ownership, exact playback
+mapping, retained old recordings, and end-to-end recorded narration after a fresh
+compile. Include a no-new-recognition import path. The original-resource / clone
+comparison must remain meaningful.
+
+The initial content targets are one short English poem and one complete Italian
+canto. A complete three-column canto review can be imported without expanding it
+into vocabulary cards. A whole-Commedia rollout, new large generation budget or
+publication of private study material is outside this initial integration.
+
+## Remaining work
+
+Native workflow, shared pipeline interface, migrations where required, compiler
+and parallel-reading support, browser acceptance, merge and deployment are all
+still outstanding. The offline prototype and a review document do not establish
+that any of these have shipped.
