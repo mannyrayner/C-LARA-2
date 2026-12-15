@@ -589,3 +589,21 @@ forms** for existing material. See [sentence forms](community-sentence-forms.md)
 for cost approval, corrections, retries and the first-version limits.
 
 See [Co-owners](community-coowners.md) for shared management and dictionary downloads.
+
+## Private copies of accepted reading material
+
+Owners and active co-owners can use **Tools → Create a private copy** to take an
+editable snapshot of accepted content. The copy starts private, undiscoverable,
+and accessible only to its creator. Invite its own members afterwards; source
+memberships, discussions, drafts, practice attempts, processing jobs, spending
+permissions and receipts are not copied. New image generation and automatic word
+pictures start off.
+
+The copy retains accepted words/sentences, translations/categories, media,
+selected pictures, vocabulary links, contextual forms and their recordings,
+word-picture selections and reading sequences. Existing media files are reused;
+cloning sends no AI requests. Local references are remapped to the new dictionary.
+Edits affect the copy, while original attribution and custody remain intact:
+withdrawing original content also withdraws its copies. A missing accepted media
+file stops the operation without creating a partial dictionary. Replaying the
+same submitted form returns the original copy instead of creating another one.

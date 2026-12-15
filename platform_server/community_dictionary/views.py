@@ -57,7 +57,7 @@ def context(request, dictionary=None, **extra):
         google_voice = settings.voice if settings else ''
     return {'google_audio_fallback':google_fallback_audio, 'google_word_voice':google_voice, 'dictionary': dictionary, 'editor': bool(dictionary and is_editor(request.user, dictionary)), 'owner': bool(dictionary and is_owner(request.user, dictionary)), 'primary_owner': bool(dictionary and dictionary.owner_id == request.user.pk), 'coordinator': bool(dictionary and is_coordinator(request.user, dictionary)), 'submission_id': uuid.uuid4(),
         'writing_mode': personal_mode == 'writing' and not dictionary.is_simple, 'guided_mode': personal_mode == 'guided' and not dictionary.is_simple,
-        'tools_page': page in {'tools', 'reading-sequences', 'reading-sequence-new', 'reading-sequence-edit', 'reading-order', 'batch-descriptions', 'image-only-copy',
+        'tools_page': page in {'tools', 'reading-sequences', 'reading-sequence-new', 'reading-sequence-edit', 'reading-order', 'batch-descriptions', 'image-only-copy', 'private-clone',
             'mwe-audio', 'mwe-audio-run', 'port-start', 'port-update',
             'port-vocabulary', 'port-run', 'port-review', 'forms-start', 'forms-run', 'homographs-start', 'homographs-run', 'audio-review', 'audio-review-run', 'google-word-audio', 'word-audio-compare'}, **extra}
 
