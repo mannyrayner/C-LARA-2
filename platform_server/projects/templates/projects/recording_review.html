@@ -18,6 +18,10 @@
 <td><select aria-label="Words passage {{ forloop.counter }}" name="words_{{ forloop.counter0 }}"><option value="">Unchecked</option><option value="yes" {% if row.words == 'yes' %}selected{% endif %}>Yes</option><option value="no" {% if row.words == 'no' %}selected{% endif %}>No</option></select></td>
 <td><select aria-label="Join passage {{ forloop.counter }}" name="join_{{ forloop.counter0 }}"><option value="">Unchecked</option><option value="good" {% if row.join == 'good' %}selected{% endif %}>Good</option><option value="rough" {% if row.join == 'rough' %}selected{% endif %}>Rough but usable</option><option value="bad" {% if row.join == 'bad' %}selected{% endif %}>Needs repair</option></select></td>
 </tr>{% endfor %}</tbody></table><button type="submit">Save review notes</button></form>
+<h2>Extract approved passages</h2>
+<p>Save your review notes first, then extract. This validates and cuts the recording in the background. Extraction does not change project narration or publish content. Repeated clicks reuse the same import.</p>
+<form method="post" action="{% url 'recording-extract' project.pk recording.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}"><button type="submit">Extract reviewed passages</button></form>
+<ul>{% for item in imports %}<li>Review {{ item.revision }}: {{ item.status }}. {{ item.error }}{% if item.status == 'ready' %} Clips are ready; narration has not been replaced.{% endif %}</li>{% endfor %}</ul>
 <script>
 (() => { const audio = document.getElementById('recording'); let stop = null;
 audio.addEventListener('timeupdate', () => { if (stop !== null && audio.currentTime >= stop) { audio.pause(); stop = null; } });

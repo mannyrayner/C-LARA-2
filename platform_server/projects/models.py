@@ -763,3 +763,21 @@ class RecordingReview(models.Model):
     history = models.JSONField(default=list)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class RecordingImport(models.Model):
+    """A frozen review revision has at most one extraction attempt."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    review = models.ForeignKey(RecordingReview, on_delete=models.CASCADE, related_name='imports')
+    revision = models.PositiveIntegerField()
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    review_data = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, default='queued')
+    manifest = models.JSONField(default=dict)
+    output_directory = models.TextField(blank=True)
+    error = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['review', 'revision'], name='unique_recording_review_import')]

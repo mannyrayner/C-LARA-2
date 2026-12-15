@@ -47,7 +47,7 @@ class RecordingReviewTests(TestCase):
         page = self.client.get(url)
         self.assertContains(page,'Words match?'); self.assertContains(page,'Play with context')
         response = self.client.get(reverse('recording-source',args=[self.project.pk,review.pk]))
-        self.assertEqual(b''.join(response.streaming_content),b'test source')
+        self.assertEqual(b''.join(response.streaming_content),Path(review.source_file.path).read_bytes())
         self.assertIn('no-store',response['Cache-Control'])
         self.project.refresh_from_db(); self.assertEqual(self.project.audio_mode,'tts')
         self.assertFalse(self.project.is_published)

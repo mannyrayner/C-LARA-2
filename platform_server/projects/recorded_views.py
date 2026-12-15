@@ -11,7 +11,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from pipeline.recorded_audio import _time, file_digest, text_digest
-from .models import ProjectCollaborator, RecordingReview
+from .models import ProjectCollaborator, RecordingReview, RecordingImport
 
 
 class SourceForm(forms.Form):
@@ -125,7 +125,8 @@ def review(request, pk, review_id):
                 except ValueError as exc:
                     error = str(exc)
     return render(request, 'projects/recording_review.html', {'project': project,
-        'recording': recording, 'error': error, 'saved': saved, 'stale': stale})
+        'recording': recording, 'error': error, 'saved': saved, 'stale': stale,
+        'imports': recording.imports.order_by('-created_at')})
 
 
 @login_required
@@ -141,3 +142,40 @@ def source(request, pk, review_id):
     response['Cache-Control'] = 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+@login_required
+@never_cache
+@require_http_methods(['POST'])
+def extract(request, pk, review_id):
+    project = _project(pk, request.user)
+    with transaction.atomic():
+        recording = get_object_or_404(RecordingReview.objects.select_for_update(), project=project, pk=review_id)
+        current = _current_text(project)
+        if request.POST.get('revision') != str(recording.revision) or current is None or [
+                (r['page'], r['segment'], r['text_sha256']) for r in _rows(current)] != [
+                (r['page'], r['segment'], r['text_sha256']) for r in recording.rows]:
+            return render(request, 'projects/recording_import_error.html',
+                          {'project': project, 'error': 'The text or review changed. Reload and review it before extraction.'}, status=409)
+        if not recording.permission_confirmed or not recording.rows or not all(r.get('approved') is True for r in recording.rows):
+            return render(request, 'projects/recording_import_error.html',
+                          {'project': project, 'error': 'Approve the words and joins for every passage before extraction.'}, status=400)
+        data = {'permission_confirmed': True, 'reader': recording.reader,
+                'source': recording.source_credit, 'source_sha256': recording.source_sha256,
+                'segments': recording.rows}
+        job, created = RecordingImport.objects.get_or_create(review=recording,
+            revision=recording.revision, defaults={'requested_by': request.user, 'review_data': data})
+        if created:
+            transaction.on_commit(lambda: _enqueue(job.pk))
+    return redirect('recording-review', pk=pk, review_id=review_id)
+
+
+def _enqueue(import_id):
+    from django_q.tasks import async_task
+    try:
+        async_task('projects.recorded_tasks.extract_recording', str(import_id))
+    except Exception:
+        # Queue acceptance is uncertain. Preserve one identity and do not requeue
+        # it on another click; inspect the existing job before any manual recovery.
+        RecordingImport.objects.filter(pk=import_id, status='queued').update(
+            error='Queue delivery is uncertain. Check this existing import before retrying.')

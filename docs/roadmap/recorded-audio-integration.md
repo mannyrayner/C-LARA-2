@@ -3,8 +3,8 @@
 Status: partial implementation. The shared aligner, Audacity label import and
 reviewed-recording pipeline/HTML compilation are implemented and tested locally.
 Source decoding and reviewed clip extraction are also implemented in the shared
-service. A first native project upload/timing-review page is implemented; its extraction/
-installation actions and deployment remain outstanding.
+service. A first native project upload/timing-review page is implemented; its background extraction is connected. Project selection/compilation and deployment
+remain outstanding.
 
 ## Intended behaviour
 
@@ -66,8 +66,14 @@ project-editor view. Uploads are bounded and format-restricted, but decoding and
 duration validation remain the extraction service's responsibility. An upload or
 saved review does not install narration or publish content.
 
-Pending: connect approved reviews to background extraction, durable import
-idempotency, project selection and recorded compilation. No ASR service is called
+Approved review revisions now queue durable background extraction with one import
+identity per revision and a single worker claim. Repeated submissions/deliveries
+reuse the existing job; uncertain queue outcomes are retained for inspection,
+not automatically retried. Workers check editor authority, current text and the
+frozen review revision before and after extraction. Ready imports retain their
+manifest/source; failed or running imports are never selected implicitly.
+
+Pending: project selection and recorded compilation. No ASR service is called
 by the native page; label/transcript proposal import remains to connect.
 
 ## Indigenous-language route
@@ -129,7 +135,7 @@ publication of private study material is outside this initial integration.
 
 ## Remaining work
 
-Background extraction/import and project audio settings,
+Project audio selection/compilation,
 parallel-reading support, Community Dictionaries attachment, browser acceptance,
 merge and deployment remain outstanding. The shared pipeline, compiler and
 source-extraction foundations are implemented; they are not a deployed native
