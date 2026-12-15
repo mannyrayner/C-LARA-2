@@ -1,7 +1,8 @@
 # Recorded narration: native alignment, review and import
 
-Status: implementation plan; the current branch contains a tested offline aligner,
-not a deployed recording workflow.
+Status: partial implementation. The shared aligner, Audacity label import and
+reviewed-recording pipeline/HTML compilation are implemented and tested locally.
+Native editor workflow and deployment remain outstanding.
 
 ## Intended behaviour
 
@@ -27,6 +28,30 @@ must reach the pipeline and compiler, not merely introduce a settings label.
 Community Dictionaries already accepts uploaded recordings as contributions and
 can clone accepted text, media, vocabulary and reading sequences into a private
 copy. Reuse these ownership and dependency mechanisms.
+
+The pipeline now accepts `audio_mode="recorded"`, a `recorded_audio_manifest`
+and a `recorded_audio_root`. It revalidates both segment wording and clip hashes
+even on compile-only runs, copies the clips through the existing HTML media
+resolver and renders reader/source credits. The Django project settings do not
+expose this mode yet. Native uploads must validate media before making manifests.
+
+`pipeline.recorded_audio.timings_from_labels` accepts Audacity interval labels
+whose labels match segment IDs. It also supports point labels followed by an
+explicit final `__end__` marker. This route requires no ASR. Imported times remain
+review proposals; manual labels alone do not prove that the audio matches the
+words. The existing recognition-based aligner is now in
+`pipeline.audio_alignment`, with the original CLI retained as a wrapper.
+
+## Indigenous-language route
+
+Known text and manual/label-track timing must remain usable when recognition is
+unavailable or poor. A future acoustic forced-alignment adapter can propose finer
+timings, but it needs language-specific evaluation; knowing the transcript does
+not establish that a mismatched acoustic model can locate it reliably. Preserve
+manual anchors, editable boundaries, repetitions, omitted passages and reader
+credits. Measure correction effort as well as cut accuracy. The existing legacy
+course method is a useful baseline:
+https://aclanthology.org/2023.computel-1.3/ .
 
 ## Ordered implementation
 

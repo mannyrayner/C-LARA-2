@@ -11,6 +11,7 @@ from core.ai_api import OpenAIClient, normalize_json_text
 from core.telemetry import NullTelemetry, Telemetry
 
 from .audio import AudioSpec, annotate_audio
+from .recorded_audio import attach_recorded_audio
 from .compile_html import CompileHTMLSpec, compile_html
 from .gloss import GlossSpec, annotate_gloss
 from .lemma import LemmaSpec, annotate_lemmas
@@ -74,6 +75,8 @@ class FullPipelineSpec:
     romanization_method: str = "auto"
     require_real_tts: bool = False
     audio_mode: str = "tts"
+    recorded_audio_manifest: dict[str, Any] | None = None
+    recorded_audio_root: Path | None = None
     persist_intermediates: bool = False
     progress_callback: Callable[[str, str, str], None] | None = None
     stage_parameters: dict[str, dict[str, Any]] | None = None
@@ -111,7 +114,12 @@ async def run_full_pipeline(
 
     telemetry = spec.telemetry or NullTelemetry()
     op_id = spec.op_id or "full_pipeline"
-    ai_client = client or OpenAIClient()
+    if spec.audio_mode not in {"tts", "none", "recorded"}:
+        raise ValueError("Unknown audio mode")
+    # Recorded-audio import and recompilation do not require an AI account.
+    ai_client = client
+    if ai_client is None and start_index < PIPELINE_ORDER.index("audio"):
+        ai_client = OpenAIClient()
 
     current: Any = spec.text_obj
     raw_text: str | None = spec.text
@@ -336,7 +344,12 @@ async def run_full_pipeline(
             telemetry.event(stage_op_id, "info", "stage done")
         elif stage == "audio":
             _progress("audio", "start")
-            if spec.audio_mode == "none":
+            if spec.audio_mode == "recorded":
+                if spec.recorded_audio_manifest is None or spec.recorded_audio_root is None:
+                    raise ValueError("Recorded audio requires its reviewed manifest and media directory")
+                current = attach_recorded_audio(current, spec.recorded_audio_manifest, spec.recorded_audio_root)
+                telemetry.event(stage_op_id, "info", "reused reviewed recorded narration; no TTS")
+            elif spec.audio_mode == "none":
                 current = _strip_audio_annotations(current)
                 telemetry.event(stage_op_id, "info", "audio disabled; skipping TTS")
             else:
@@ -355,7 +368,12 @@ async def run_full_pipeline(
             _progress("audio", "done")
             telemetry.event(stage_op_id, "info", "stage done")
         elif stage == "compile_html":
-            if spec.audio_mode == "none":
+            if spec.audio_mode == "recorded":
+                if spec.recorded_audio_manifest is None or spec.recorded_audio_root is None:
+                    raise ValueError("Recorded audio requires its reviewed manifest and media directory")
+                # Recheck source wording and clip bytes even for compile-only runs.
+                current = attach_recorded_audio(current, spec.recorded_audio_manifest, spec.recorded_audio_root)
+            elif spec.audio_mode == "none":
                 current = _strip_audio_annotations(current)
             if spec.page_images and isinstance(current, dict):
                 pages = current.get("pages") or []

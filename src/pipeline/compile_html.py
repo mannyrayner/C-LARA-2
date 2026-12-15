@@ -290,6 +290,10 @@ def _render_segment(
         )
     inline_controls.append("</span>")
     parts.append(f"<div class=\"segment-surface\">{tokens_html}{''.join(inline_controls)}</div>")
+    if seg_audio_path and isinstance(seg_audio, dict) and seg_audio.get('engine') == 'recorded':
+        reader = _escape_preserve_unicode(str(seg_audio.get('reader', '')))
+        source = _escape_preserve_unicode(str(seg_audio.get('source', '')))
+        parts.append(f'<p class="recording-credit">Read by {reader}. Source: {source}</p>')
     if translation:
         parts.append(
             f'<div class="segment-translation hidden">{_escape_preserve_unicode(str(translation))}</div>'
