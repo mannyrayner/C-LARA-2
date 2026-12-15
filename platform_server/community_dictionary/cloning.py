@@ -99,11 +99,14 @@ def create(source, user, name):
             continue
         ImageWordLink.objects.create(image=parts[link.image_id],word_entry=entries[link.word_entry_id],
             sentence_text=parts.get(link.sentence_text_id),created_by=user)
-    for row in LemmaImage.objects.filter(entry_id__in=entries,status__in=['ready','none','removed']):
+    from .lemma_images import basis as lemma_basis, current as lemma_current
+    for row in LemmaImage.objects.filter(entry_id__in=entries,status__in=['ready','none','removed']).select_related('entry__dictionary'):
+        if not lemma_current(row):
+            continue
         if row.image_id and row.image_id not in parts:
             continue
         LemmaImage.objects.create(entry=entries[row.entry_id],image=parts.get(row.image_id),
-            status=row.status,suitability=row.suitability,requested_by=user)
+            status=row.status,suitability=row.suitability,requested_by=user,snapshot=lemma_basis(entries[row.entry_id]))
     for sequence in source.reading_sequences.all():
         items = list(sequence.items.filter(entry_id__in=entries).order_by('position','pk'))
         if items:

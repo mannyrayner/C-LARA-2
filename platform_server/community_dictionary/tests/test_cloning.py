@@ -30,7 +30,8 @@ class PrivateCloneTests(TestCase):
             provenance={'form_basis':sentence_forms.basis(self.link)})
         self.clip=Contribution.objects.create(entry=self.sentence,author=self.owner,kind='audio',status='accepted',
             file_path='picture.png',shared_from=self.form,provenance={'sentence_form':self.form.pk,'source_text_id':self.form.pk,'source_text':'fumo','language':'Italian'})
-        LemmaImage.objects.create(entry=self.word,status='none',suitability='none',requested_by=self.owner)
+        from community_dictionary.lemma_images import basis
+        LemmaImage.objects.create(entry=self.word,status='none',suitability='none',requested_by=self.owner,snapshot=basis(self.word))
         seq=ReadingSequence.objects.create(dictionary=self.source,label='Story',created_by=self.owner)
         ReadingSequenceItem.objects.create(sequence=seq,entry=self.sentence,position=4)
         self.client.force_login(self.owner)
@@ -66,7 +67,8 @@ class PrivateCloneTests(TestCase):
         form=s.contributions.get(kind='form');clip=s.contributions.get(kind='audio')
         self.assertEqual(form.provenance['form_basis'],sentence_forms.basis(link))
         self.assertEqual(clip.shared_from_id,form.pk);self.assertTrue(sentence_forms.audio_current(clip))
-        self.assertEqual(w.lemma_image.status,'none')
+        from community_dictionary.lemma_images import picture
+        self.assertEqual(picture(w)['status'],'none')
         self.client.force_login(self.other);self.assertEqual(self.client.get(r.url).status_code,404)
         self.client.logout();self.assertEqual(self.client.get(reverse('community_dictionary:public-dictionary',args=[target.pk])).status_code,404)
 
@@ -92,3 +94,20 @@ class PrivateCloneTests(TestCase):
         self.word.refresh_from_db();self.assertEqual(self.word.word,'fumo')
         withdraw(self.owner,[self.image.pk])
         self.assertFalse(Contribution.objects.filter(entry__dictionary=target,kind='image').exists())
+
+    def test_word_picture_and_narration_remain_current_in_rendered_projection(self):
+        from community_dictionary.lemma_images import basis, picture
+        from community_dictionary.lexicon import outdated_tts
+        pic=Contribution.objects.create(entry=self.word,author=self.owner,kind='image',status='accepted',file_path='picture.png')
+        self.word.selected_image=pic;self.word.save()
+        LemmaImage.objects.filter(entry=self.word).update(image=pic,status='ready',suitability='clue',snapshot=basis(self.word))
+        Contribution.objects.create(entry=self.word,author=self.owner,kind='audio',status='accepted',file_path='picture.png',
+            shared_from=self.word.current_text,provenance={'origin':'synthetic','source_text':'fumo','language':'Italian','source_meaning_id':self.word.current_meaning_id})
+        target=cloning.create(self.source,self.owner,'Private')
+        word=target.entries.get(entry_type='word')
+        self.assertEqual(picture(word)['status'],'ready')
+        self.assertEqual(picture(word)['id'],word.selected_image_id)
+        clip=word.contributions.get(kind='audio')
+        self.assertFalse(outdated_tts(clip,word,target))
+        self.assertEqual(clip.shared_from_id,word.current_text_id)
+        self.assertEqual(clip.provenance['source_meaning_id'],word.current_meaning_id)
