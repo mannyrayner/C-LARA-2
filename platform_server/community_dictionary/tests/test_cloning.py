@@ -4,6 +4,8 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from community_dictionary import cloning, sentence_forms
 from community_dictionary.models import (Contribution, Dictionary, Entry, ImageWordLink,
     Membership, ReadingSequence, ReadingSequenceItem, SentenceWord, LemmaImage)
@@ -121,3 +123,12 @@ class PrivateCloneTests(TestCase):
         sentence=target.entries.get(entry_type='sentence')
         self.assertTrue(current_state(sentence))
         self.assertEqual(PortRun.objects.count(),0)
+
+    def test_book_sized_copy_batches_database_writes(self):
+        for n in range(200):
+            self.entry(f'word {n}')
+        with CaptureQueriesContext(connection) as queries:
+            target=cloning.create(self.source,self.owner,'Large private copy')
+        self.assertEqual(target.entries.count(),202)
+        self.assertEqual(target.entries.filter(current_text__isnull=False,current_meaning__isnull=False).count(),202)
+        self.assertLess(len(queries),150,'Copying a book must not write each record with individual queries.')
