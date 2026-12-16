@@ -100,3 +100,45 @@ class RecordingReviewTests(TestCase):
         self.text['pages']=[]
         self.assertContains(self.upload(),'Group the project text')
         self.assertFalse(RecordingReview.objects.exists())
+
+    def test_labels_import_preserves_text_and_invalidates_previous_approval(self):
+        recording, url = self.create_review()
+        self.client.post(url, self.values())
+        response = self.client.post(url, {'revision':'2', 'action':'import_labels',
+            'label_text':'0\t0.8\t1.1\n0.8\t2\t1.2', 'source_duration':'2'})
+        self.assertContains(response, 'Review saved.')
+        recording.refresh_from_db()
+        self.assertEqual(recording.revision, 3)
+        self.assertEqual([r['text'] for r in recording.rows], ['First.', 'Second.'])
+        self.assertEqual(recording.rows[0]['end'], 0.8)
+        self.assertTrue(all(not r['approved'] and not r['words'] and not r['join'] for r in recording.rows))
+        self.assertTrue(recording.history[-1]['rows'][0]['approved'])
+        self.assertEqual(recording.history[-1]['change'], 'audacity_labels')
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.audio_mode, 'tts')
+        self.assertFalse(self.project.is_published)
+        self.assertFalse(recording.imports.exists())
+
+    def test_label_errors_and_stale_requests_leave_review_unchanged(self):
+        recording, url = self.create_review()
+        data={'revision':'1', 'action':'import_labels', 'source_duration':'2'}
+        for labels in ['0\t1\t1.1', '0\t1\t1.2\n1\t2\t1.1',
+                       '0\t1.5\t1.1\n1\t2\t1.2', 'nan\t1\t1.1\n1\t2\t1.2',
+                       '0\t1\t1.1\n1\t3\t1.2']:
+            self.assertNotContains(self.client.post(url,{**data,'label_text':labels}), 'Review saved.')
+        recording.refresh_from_db();self.assertEqual(recording.revision,1)
+        data['label_text']='0\t1\t1.1\n1\t2\t1.2'
+        self.assertContains(self.client.post(url,{**data,'revision':'0'}),'another window')
+        self.text['pages'][0]['segments'][0]['surface']='Changed.'
+        self.assertContains(self.client.post(url,data),'project text has changed')
+        recording.refresh_from_db();self.assertEqual(recording.revision,1)
+
+    def test_point_labels_need_final_marker_and_cannot_bypass_editor_access(self):
+        recording,url=self.create_review()
+        data={'revision':'1','action':'import_labels','source_duration':'2',
+              'label_text':'0\t0\t1.1\n1\t1\t1.2\n2\t2\t__end__'}
+        self.assertContains(self.client.post(url,data),'Review saved.')
+        recording.refresh_from_db();self.assertEqual(recording.rows[1]['end'],2)
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.post(url,{**data,'revision':'2'}).status_code,404)
+        recording.refresh_from_db();self.assertEqual(recording.revision,2)

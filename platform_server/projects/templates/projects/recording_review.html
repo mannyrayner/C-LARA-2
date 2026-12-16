@@ -8,6 +8,13 @@
 {% if saved %}<p role="status">Review saved.</p>{% endif %}
 {% if stale %}<p role="alert">The project text has changed; start a new review before importing audio.</p>{% endif %}
 <audio id="recording" controls preload="metadata" src="{% url 'recording-source' project.pk recording.pk %}"></audio>
+<details><summary>Import Audacity timing labels</summary>
+<p>Paste tab-separated start, end and passage label columns. Use the passage identifiers shown below (for example, 1.1). Interval labels must cover every passage in order. Point labels also need a final <code>__end__</code> marker. No recognizer is required.</p>
+<p>Importing replaces the current proposed times and clears all words/join approvals. Earlier values remain in review history. Save any manual edits first. The supplied duration bounds proposals; extraction independently checks the actual recording.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}"><input type="hidden" name="action" value="import_labels">
+<label>Audacity labels<textarea name="label_text" required maxlength="1048576"></textarea></label>
+<label>Recording duration (seconds)<input type="number" name="source_duration" min="0.01" step="any" required></label>
+<button type="submit">Import unreviewed timing proposals</button></form></details>
 <form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}">
 <table><thead><tr><th>Text</th><th>Start</th><th>End</th><th>Listen</th><th>Words match?</th><th>Join</th></tr></thead><tbody>
 {% for row in recording.rows %}<tr data-row="{{ forloop.counter0 }}">

@@ -88,8 +88,8 @@ credit. Existing TTS/no-audio modes retain their normal behaviour. Missing, stal
 or cross-project selections fail visibly, with no fallback to TTS. Selection
 does not publish; source/review/import history remains retained.
 
-Pending: proposal import and parallel reading/CD integration. No ASR service is called
-by the native page; label/transcript proposal import remains to connect.
+Pending: recognition-based proposal import and parallel reading/CD integration. No ASR service is called
+by the native page; Audacity label proposals are connected below, while transcript imports remain to connect.
 
 ## Indigenous-language route
 
@@ -150,9 +150,24 @@ publication of private study material is outside this initial integration.
 
 ## Remaining work
 
-Timing-proposal import,
+ASR timing-proposal import and recognizer alternatives,
 parallel-reading support, Community Dictionaries attachment, browser acceptance,
 merge and deployment remain outstanding. The shared pipeline, compiler and
 source-extraction foundations are implemented; they are not a deployed native
 workflow. The offline prototype and a review document do not establish
 that any of these have shipped.
+
+## Native label import
+
+Editors can paste Audacity interval labels or point labels with a final
+`__end__` marker on the recording review page. Labels use the displayed
+`page.segment` identities and must cover every passage in text order.
+Import retains prior review history, resets words/join approvals and never
+selects narration or publishes. A stale text/revision or invalid timing leaves
+saved rows unchanged. The supplied recording duration bounds proposals;
+extraction independently verifies the actual source and duration.
+
+The 50-test Django review/import/selection suite passes, including label identity,
+point-marker, malformed/overlapping/nonfinite timing, stale-edit and viewer-access
+checks. No recognition call is made by this path. Browser and release acceptance
+remain pending.

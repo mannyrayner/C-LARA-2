@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from pipeline.recorded_audio import _time, file_digest, text_digest
+from pipeline.recorded_audio import _time, file_digest, text_digest, timings_from_labels
 from .models import ProjectCollaborator, RecordingReview, RecordingImport
 
 
@@ -98,26 +98,40 @@ def review(request, pk, review_id):
                 error = 'This review was changed in another window. Reload before saving.'
             else:
                 try:
-                    rows, previous = [], 0.0
-                    for i, row in enumerate(recording.rows):
-                        start, end = request.POST.get(f'start_{i}', '').strip(), request.POST.get(f'end_{i}', '').strip()
-                        if start or end:
-                            start, end = _time(start), _time(end)
-                            if start >= end or start < previous:
-                                raise ValueError('Use nonempty, ordered intervals without overlaps.')
-                            previous = end
-                        words = request.POST.get(f'words_{i}', '')
-                        join = request.POST.get(f'join_{i}', '')
-                        if words not in {'', 'yes', 'no'} or join not in {'', 'good', 'rough', 'bad'}:
-                            raise ValueError('Choose the displayed review judgements.')
-                        approved = words == 'yes' and join in {'good', 'rough'}
-                        if approved and (start == '' or end == ''):
-                            raise ValueError('Set both times before approving a passage.')
-                        rows.append({**row, 'start': start, 'end': end, 'words': words,
-                                     'join': join, 'approved': approved})
+                    if request.POST.get('action') == 'import_labels':
+                        labels = request.POST.get('label_text', '')
+                        if len(labels) > 1024 * 1024:
+                            raise ValueError('Use a label file smaller than 1 MB.')
+                        segments = [{'id': f"{r['page']}.{r['segment']}", 'text': r['text']}
+                                    for r in recording.rows]
+                        proposals = timings_from_labels(segments, labels,
+                            duration=request.POST.get('source_duration', ''))['segments']
+                        rows = [{**row, 'start': proposal['start'], 'end': proposal['end'],
+                                 'timing_source': 'audacity_labels', 'words': '', 'join': '',
+                                 'approved': False}
+                                for row, proposal in zip(recording.rows, proposals)]
+                    else:
+                        rows, previous = [], 0.0
+                        for i, row in enumerate(recording.rows):
+                            start, end = request.POST.get(f'start_{i}', '').strip(), request.POST.get(f'end_{i}', '').strip()
+                            if start or end:
+                                start, end = _time(start), _time(end)
+                                if start >= end or start < previous:
+                                    raise ValueError('Use nonempty, ordered intervals without overlaps.')
+                                previous = end
+                            words = request.POST.get(f'words_{i}', '')
+                            join = request.POST.get(f'join_{i}', '')
+                            if words not in {'', 'yes', 'no'} or join not in {'', 'good', 'rough', 'bad'}:
+                                raise ValueError('Choose the displayed review judgements.')
+                            approved = words == 'yes' and join in {'good', 'rough'}
+                            if approved and (start == '' or end == ''):
+                                raise ValueError('Set both times before approving a passage.')
+                            rows.append({**row, 'start': start, 'end': end, 'words': words,
+                                         'join': join, 'approved': approved})
                     recording.history = recording.history + [{'revision': recording.revision,
                         'rows': recording.rows, 'changed_by': request.user.pk,
-                        'at': timezone.now().isoformat()}]
+                        'at': timezone.now().isoformat(),
+                        'change': 'audacity_labels' if request.POST.get('action') == 'import_labels' else 'manual_review'}]
                     recording.rows = rows
                     recording.revision += 1
                     recording.save(update_fields=['rows', 'revision', 'history', 'updated_at'])
