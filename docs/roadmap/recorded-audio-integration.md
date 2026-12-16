@@ -222,3 +222,14 @@ a long line. This does not change page boundaries, segment identities, annotatio
 or audio units. A fourth pipeline test covers the ordinary-reader case.
 Several-tercet desktop pagination and importing existing scene images remain
 separate unfinished work. This branch change is not deployed yet.
+
+## Manual sentence-translation propagation
+
+A native Purgatorio XVI edit exposed that the page-oriented editor saved the
+translation stage but initialized later stages from segmentation without copying
+the sentence translations. Audio/HTML therefore lost them. Copying each saved
+translation into the MWE-stage segment now carries it through lemma, gloss and
+pinyin. The existing save test now checks all five stages and uses a valid
+non-MWE fixture. This correction still requires staged release. Longfellow's
+49 verified passage translations are preserved in private project579 snapshots;
+the original TTS baseline was restored until this defect is deployed.

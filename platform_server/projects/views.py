@@ -6765,6 +6765,9 @@ def manual_page_annotation(request: HttpRequest, pk: int) -> HttpResponse:
                 tseg = edited_translation["pages"][page["page_index"]]["segments"][segment["segment_index"]]
                 tseg.setdefault("annotations", {})
                 tseg["annotations"]["translation"] = segment["translation_text"]
+                # Downstream stages must carry the same sentence translation into audio/HTML.
+                mseg = edited_mwe["pages"][page["page_index"]]["segments"][segment["segment_index"]]
+                mseg.setdefault("annotations", {})["translation"] = segment["translation_text"]
                 for token in segment["tokens"]:
                     tkn = edited_mwe["pages"][page["page_index"]]["segments"][segment["segment_index"]]["tokens"][token["token_index"]]
                     tkn.setdefault("annotations", {})

@@ -1537,9 +1537,9 @@ class ManualSegmentationEditorTests(TestCase):
             reverse("manual-page-annotation", args=[self.project.pk]),
             {
                 "translation_text_0_0": "Bonjour le monde",
-                "mwe_id_0_0_0": "m1",
+                "mwe_id_0_0_0": "",
                 "mwe_id_0_0_1": "",
-                "mwe_id_0_0_2": "m1",
+                "mwe_id_0_0_2": "",
                 "lemma_0_0_0": "hello",
                 "pos_0_0_0": "INTJ",
                 "gloss_0_0_0": "salut",
@@ -1554,6 +1554,13 @@ class ManualSegmentationEditorTests(TestCase):
             translation["pages"][0]["segments"][0]["annotations"].get("translation"),
             "Bonjour le monde",
         )
+        for stage in ("mwe", "lemma", "gloss", "pinyin"):
+            payload = json.loads((stage_dir / f"{stage}.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                payload["pages"][0]["segments"][0]["annotations"].get("translation"),
+                "Bonjour le monde",
+                stage,
+            )
         lemma = json.loads((stage_dir / "lemma.json").read_text(encoding="utf-8"))
         self.assertEqual(lemma["pages"][0]["segments"][0]["tokens"][0]["annotations"].get("lemma"), "hello")
         self.assertEqual(lemma["pages"][0]["segments"][0]["tokens"][0]["annotations"].get("pos"), "INTJ")
