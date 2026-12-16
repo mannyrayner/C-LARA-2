@@ -81,3 +81,28 @@ class RecordingImportTests(RecordingReviewTests):
             self.assertEqual(enqueue.call_count,1)
         job=RecordingImport.objects.get();self.assertEqual(job.status,'queued')
         self.assertIn('uncertain',job.error)
+
+    def test_progress_and_result_table_show_actual_extraction(self):
+        recording,url=self.approved();self.queue(recording,url)
+        job=RecordingImport.objects.get();extract_recording(job.pk);job.refresh_from_db()
+        progress=self.client.get(reverse('recording-progress',args=[self.project.pk,job.pk]))
+        self.assertEqual(progress.status_code,200)
+        self.assertEqual(progress.json()['progress'][-1]['completed'],2)
+        self.assertEqual(progress.json()['progress'][-1]['phase'],'clips_validated')
+        page=self.client.get(reverse('recording-review',args=[self.project.pk,recording.pk]))
+        self.assertContains(page,'Extracted clip');self.assertContains(page,'First.')
+        response=self.client.get(reverse('recording-clip',args=[self.project.pk,job.pk,0]))
+        self.assertEqual(response.status_code,200)
+        self.assertTrue(b''.join(response.streaming_content).startswith(b'RIFF'))
+        self.assertIn('no-store',response['Cache-Control'])
+        self.client.force_login(self.viewer)
+        for name,args in [('recording-progress',[self.project.pk,job.pk]),('recording-clip',[self.project.pk,job.pk,0])]:
+            self.assertEqual(self.client.get(reverse(name,args=args)).status_code,404)
+
+    def test_changed_clip_or_bad_index_cannot_be_served(self):
+        from pathlib import Path
+        recording,url=self.approved();self.queue(recording,url)
+        job=RecordingImport.objects.get();extract_recording(job.pk);job.refresh_from_db()
+        self.assertEqual(self.client.get(reverse('recording-clip',args=[self.project.pk,job.pk,9])).status_code,404)
+        (Path(job.output_directory)/job.manifest['segments'][0]['file']).write_bytes(b'changed')
+        self.assertEqual(self.client.get(reverse('recording-clip',args=[self.project.pk,job.pk,0])).status_code,404)

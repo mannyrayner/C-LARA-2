@@ -774,6 +774,7 @@ class RecordingImport(models.Model):
     review_data = models.JSONField(default=dict)
     status = models.CharField(max_length=16, default='queued')
     manifest = models.JSONField(default=dict)
+    progress = models.JSONField(default=list)
     output_directory = models.TextField(blank=True)
     error = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(default=timezone.now)

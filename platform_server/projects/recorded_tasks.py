@@ -24,9 +24,14 @@ def extract_recording(import_id):
                 (r['page'], r['segment'], r['text_sha256']) for r in _rows(current)] != [
                 (r['page'], r['segment'], r['text_sha256']) for r in job.review_data['segments']]:
             raise ValueError('The text or review changed before extraction.')
+        def progress(phase, completed, total):
+            job.progress = job.progress + [{'phase': phase, 'completed': completed,
+                'total': total, 'at': timezone.now().isoformat()}]
+            RecordingImport.objects.filter(pk=job.pk, status='running').update(
+                progress=job.progress, updated_at=timezone.now())
         output = Path(review.source_file.path).parent / ('import_' + str(job.pk))
         manifest = extract_reviewed_recording(review.text_snapshot, job.review_data,
-                                             Path(review.source_file.path), output)
+                                             Path(review.source_file.path), output, progress=progress)
         with transaction.atomic():
             latest = RecordingReview.objects.select_for_update().get(pk=review.pk)
             current = _current_text(review.project)

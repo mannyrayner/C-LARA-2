@@ -25,7 +25,7 @@ def _run(args: list[str], timeout: int = 120) -> str:
 
 def extract_reviewed_recording(text: dict, review: dict, source: Path,
                                destination: Path, *, max_bytes: int = 536870912,
-                               max_duration: float = 7200) -> dict:
+                               max_duration: float = 7200, progress=None) -> dict:
     """Create a new private directory containing source, WAV clips and manifest.
 
     Review has reader/source credits, permission_confirmed, source_sha256, and a
@@ -34,6 +34,7 @@ def extract_reviewed_recording(text: dict, review: dict, source: Path,
     decoding and validation; failed attempts remove only their new directory.
     A subsequent request must reuse an existing successful import, not replace it.
     """
+    report = progress or (lambda phase, completed, total: None)
     source, destination = Path(source), Path(destination)
     if not isinstance(review, dict) or review.get('permission_confirmed') is not True:
         raise ValueError('Permission to reuse this recording is required.')
@@ -69,6 +70,7 @@ def extract_reviewed_recording(text: dict, review: dict, source: Path,
         normalized.append({**row, 'start': start, 'end': end})
         previous_end = end
         seen.add(key)
+    report('validating_source', 0, len(rows))
     # Exclusive creation: an uncertain retry cannot overwrite a prior success.
     destination.mkdir(parents=False, exist_ok=False)
     try:
@@ -86,6 +88,7 @@ def extract_reviewed_recording(text: dict, review: dict, source: Path,
             raise ValueError('Reviewed intervals exceed the recording duration or limit.')
         _run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-protocol_whitelist',
               'file,pipe', '-f', input_format, '-i', str(snapshot), '-map', '0:a:0', '-f', 'null', '-'])
+        report('source_decoded', 0, len(rows))
         clips = []
         for i, row in enumerate(normalized, 1):
             filename = f'clip_{i:05d}.wav'
@@ -99,12 +102,14 @@ def extract_reviewed_recording(text: dict, review: dict, source: Path,
             if actual <= 0 or abs(actual - (row['end'] - row['start'])) > 0.05:
                 raise ValueError('Extracted audio duration does not match the reviewed interval.')
             clips.append({**row, 'file': filename, 'sha256': file_digest(clip)})
+            report('extracting', i, len(rows))
         manifest = {'schema': 1, 'permission_confirmed': True,
                     'reader': review['reader'], 'source': review['source'],
                     'source_file': snapshot.name, 'source_sha256': file_digest(snapshot),
                     'source_duration': duration, 'segments': clips}
         attach_recorded_audio(text, manifest, destination)
         (destination / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+        report('clips_validated', len(rows), len(rows))
         return manifest
     except Exception:
         shutil.rmtree(destination)

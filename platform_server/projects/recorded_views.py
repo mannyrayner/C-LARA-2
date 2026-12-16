@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.utils import timezone
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -179,3 +179,34 @@ def _enqueue(import_id):
         # it on another click; inspect the existing job before any manual recovery.
         RecordingImport.objects.filter(pk=import_id, status='queued').update(
             error='Queue delivery is uncertain. Check this existing import before retrying.')
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET'])
+def progress(request, pk, import_id):
+    project = _project(pk, request.user)
+    job = get_object_or_404(RecordingImport, pk=import_id, review__project=project)
+    return JsonResponse({'status': job.status, 'progress': job.progress, 'error': job.error})
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET'])
+def clip(request, pk, import_id, index):
+    from pipeline.recorded_audio import _clip
+    project = _project(pk, request.user)
+    job = get_object_or_404(RecordingImport.objects.select_related('review'), pk=import_id,
+                          review__project=project, status='ready')
+    expected = Path(job.review.source_file.path).parent / ('import_' + str(job.pk))
+    try:
+        if Path(job.output_directory).resolve() != expected.resolve():
+            raise ValueError('Invalid import directory')
+        row = job.manifest['segments'][index]
+        path = _clip(expected.resolve(), row['file'], row['sha256'])
+        response = FileResponse(path.open('rb'), content_type='audio/wav')
+    except (ValueError, KeyError, IndexError, OSError):
+        raise Http404()
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response

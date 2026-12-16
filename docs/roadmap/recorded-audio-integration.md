@@ -72,6 +72,12 @@ reuse the existing job; uncertain queue outcomes are retained for inspection,
 not automatically retried. Workers check editor authority, current text and the
 frozen review revision before and after extraction. Ready imports retain their
 manifest/source; failed or running imports are never selected implicitly.
+Workers also retain timestamped phases and per-passage completion counts. The
+review page polls progress without discarding unsaved edits, and ready results
+show a table of source text, intervals and protected extracted-clip players after
+reloading. Changed clip bytes, invalid indices and unauthorized access are
+rejected by the media view. No recognition-based proposals or three-column
+reading layer are connected to this native review page yet.
 
 Pending: project selection and recorded compilation. No ASR service is called
 by the native page; label/transcript proposal import remains to connect.

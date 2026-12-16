@@ -21,9 +21,25 @@
 <h2>Extract approved passages</h2>
 <p>Save your review notes first, then extract. This validates and cuts the recording in the background. Extraction does not change project narration or publish content. Repeated clicks reuse the same import.</p>
 <form method="post" action="{% url 'recording-extract' project.pk recording.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}"><button type="submit">Extract reviewed passages</button></form>
-<ul>{% for item in imports %}<li>Review {{ item.revision }}: {{ item.status }}. {{ item.error }}{% if item.status == 'ready' %} Clips are ready; narration has not been replaced.{% endif %}</li>{% endfor %}</ul>
+{% for item in imports %}
+<section><h3>Extraction for review {{ item.revision }}</h3>
+<p data-progress-url="{% url 'recording-progress' project.pk item.pk %}">{{ item.status }}. {{ item.error }}</p>
+<p><a href="{% url 'recording-review' project.pk recording.pk %}">Reload saved review and results</a> (save any edits first).</p>
+<ol>{% for event in item.progress %}<li>{{ event.at }}: {{ event.phase }} — {{ event.completed }}/{{ event.total }} passages</li>{% endfor %}</ol>
+{% if item.status == 'ready' %}<p>Clips are ready; narration has not been replaced.</p>
+<table><thead><tr><th>Passage</th><th>Source interval (seconds)</th><th>Extracted clip</th></tr></thead><tbody>
+{% for row in item.manifest.segments %}<tr><td>{{ row.page }}.{{ row.segment }} {{ row.text }}</td><td>{{ row.start }}–{{ row.end }}</td><td><audio controls preload="none" src="{% url 'recording-clip' project.pk item.pk forloop.counter0 %}"></audio></td></tr>{% endfor %}
+</tbody></table>{% endif %}</section>{% endfor %}
 <script>
-(() => { const audio = document.getElementById('recording'); let stop = null;
+(() => {
+const labels = {validating_source:'Checking source', source_decoded:'Source decoded', extracting:'Extracting passages', clips_validated:'Clips validated'};
+document.querySelectorAll('[data-progress-url]').forEach(element => {
+const poll = async () => { try {const response = await fetch(element.dataset.progressUrl, {cache:'no-store'}); if (!response.ok) return;
+const data = await response.json(), latest = data.progress[data.progress.length-1];
+element.textContent = data.status + (latest ? ': ' + (labels[latest.phase] || latest.phase) + ' — ' + latest.completed + '/' + latest.total + ' passages' : '') + (data.error ? '. ' + data.error : '');
+if (data.status === 'queued' || data.status === 'running') setTimeout(poll, 3000);
+} catch (_) {element.textContent = 'Progress could not be refreshed. Reload to check the saved result.';} }; poll(); });
+const audio = document.getElementById('recording'); let stop = null;
 audio.addEventListener('timeupdate', () => { if (stop !== null && audio.currentTime >= stop) { audio.pause(); stop = null; } });
 document.querySelectorAll('[data-context]').forEach(button => button.addEventListener('click', () => {
 const row = button.closest('tr'), startField = row.querySelector('[name^="start_"]'), endField = row.querySelector('[name^="end_"]');
