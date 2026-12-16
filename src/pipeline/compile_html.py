@@ -289,7 +289,24 @@ def _render_segment(
             "title=\"Play segment audio\" aria-label=\"Play segment audio\">🔊</button>"
         )
     inline_controls.append("</span>")
-    parts.append(f"<div class=\"segment-surface\">{tokens_html}{''.join(inline_controls)}</div>")
+    original_html = f'<div class="segment-surface">{tokens_html}{"".join(inline_controls)}</div>'
+    layers = (segment.get('annotations') or {}).get('parallel_readings') if include_translation else None
+    if layers:
+        from .recorded_audio import text_digest
+        from .parallel_readings import render_light_edits
+        if layers.get('text_sha256') != text_digest(segment.get('surface', '')):
+            raise ValueError('Parallel readings no longer match the original wording.')
+        parts.append('<div class="parallel-readings"><section><h3>Original</h3>' + original_html + '</section>')
+        for key, label in [('light', 'Lightly edited'), ('modern', 'Modern reading')]:
+            layer_html = render_light_edits(segment.get('surface', ''), layers[key]) if key == 'light' else _escape_preserve_unicode(layers[key])
+            parts.append(f'<section><h3>{label}</h3><div class="reading-layer">{layer_html}</div></section>')
+        parts.append('</div>')
+        if 'verse_start' in layers:
+            parts.append(f'<p class="verse-range">Verses {_escape(str(layers["verse_start"]))}–{_escape(str(layers["verse_end"]))}</p>')
+        if layers.get('notes'):
+            parts.append(f'<div class="reading-notes"><strong>Study notes</strong><p>{_escape_preserve_unicode(layers["notes"])}</p></div>')
+    else:
+        parts.append(original_html)
     if seg_audio_path and isinstance(seg_audio, dict) and seg_audio.get('engine') == 'recorded':
         reader = _escape_preserve_unicode(str(seg_audio.get('reader', '')))
         source = _escape_preserve_unicode(str(seg_audio.get('source', '')))
@@ -501,6 +518,9 @@ def _write_static_assets(root: Path) -> None:
         """body { font-family: Arial, sans-serif; margin: 0; padding: 1rem; }
 nav a { margin-right: 0.5rem; }
 .page-container { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+.parallel-readings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.parallel-readings .segment-surface, .reading-layer, .reading-notes p { white-space:pre-wrap; }
+@media(max-width:900px) { .parallel-readings { grid-template-columns:1fr; } }
 .main-text-pane-wrapper, .concordance-pane-wrapper { border: 1px solid #ccc; padding: 1rem; max-height: 90vh; overflow: auto; }
 .segment { display: block; margin-bottom: 0.75rem; }
 .segment-inline-controls { margin-left: 0.35rem; white-space: nowrap; }

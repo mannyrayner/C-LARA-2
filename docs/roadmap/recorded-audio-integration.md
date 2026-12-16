@@ -78,7 +78,7 @@ review page polls progress without discarding unsaved edits, and ready results
 show a table of source text, intervals and protected extracted-clip players after
 reloading. Changed clip bytes, invalid indices and unauthorized access are
 rejected by the media view. Saved recognition proposals and alternatives are connected below; the three-column
-reading layer remains pending.
+reading layer is connected below.
 
 Project owners can explicitly select a current ready import for future narration.
 The normal compile worker resolves its manifest/media directory, validates current
@@ -88,7 +88,7 @@ credit. Existing TTS/no-audio modes retain their normal behaviour. Missing, stal
 or cross-project selections fail visibly, with no fallback to TTS. Selection
 does not publish; source/review/import history remains retained.
 
-Pending: raw timestamped-transcript adapters and parallel reading/CD integration. No ASR service is called
+Pending: raw timestamped-transcript adapters, existing-image import and CD integration. No ASR service is called
 by the native page; saved proposal packages and Audacity labels can be imported below.
 
 ## Indigenous-language route
@@ -151,7 +151,7 @@ publication of private study material is outside this initial integration.
 ## Remaining work
 
 Raw timestamped-transcript adapters,
-parallel-reading support, Community Dictionaries attachment, browser acceptance,
+existing-image import, Community Dictionaries attachment, browser acceptance,
 merge and deployment remain outstanding. The shared pipeline, compiler and
 source-extraction foundations are implemented; they are not a deployed native
 workflow. The offline prototype and a review document do not establish
@@ -192,3 +192,24 @@ Validation: 59 Django review/import/selection tests and the JavaScript playback/
 selection unit test pass. These do not establish browser or listening acceptance.
 Raw recognizer timestamp adapters, automatic recognition queueing and release
 remain separate unfinished work.
+
+## Parallel study readings
+
+Project editors can import a source-bound JSON schema-1 package through the native
+annotation page. Ordered segments identify `page`, `segment`, `original`, `light`,
+`modern` and optional `notes`/`verse_start`/`verse_end`. All nonempty source
+passages must match. Saves use a project-version guard, retain prior packages in
+private history, and do not compile or publish. Cloning copies the current layers;
+project snapshots retain both current layers and history.
+
+Normal compilation validates the original again, presents original/light/modern
+columns (stacked on narrow screens), highlights light edits/omissions, and shows
+study notes separately. Only the original has annotation and narration controls.
+The pipeline preserves original token/audio data; clearing project layers removes
+stale presentation data from a prior intermediate artifact. Translation and study
+notes remain distinct. These are draft study aids, not expert-certified editions.
+
+Validation: 67 Django tests covering parallel imports, snapshots and recorded
+selection pass, plus three pipeline tests. The normal recorded compile worker
+retains layers while making no AI/TTS call. Migration dry-run and diff checks
+pass. Browser/listening acceptance and deployment remain pending.

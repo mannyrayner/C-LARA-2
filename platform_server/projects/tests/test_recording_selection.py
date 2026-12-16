@@ -48,6 +48,8 @@ class RecordingSelectionTests(RecordingImportTests):
     def test_normal_compile_worker_reuses_recording_without_ai_or_tts(self):
         from projects import views
         recording,job,url=self.ready();self.client.post(url);self.project.refresh_from_db()
+        self.project.parallel_readings={'schema':1,'segments':[{'page':1,'segment':i,'original':seg['surface'], 'light':'Light support', 'modern':'Modern support', 'notes':'Separate study note'} for i,seg in enumerate(self.text['pages'][0]['segments'],1)]}
+        self.project.save(update_fields=['parallel_readings'])
         with override_settings(PIPELINE_OUTPUT_ROOT=Path(self.tmp.name)/'pipeline'):
             output=self.project.artifact_dir()/'runs'/'run_recorded'
             output.mkdir(parents=True)
@@ -61,5 +63,7 @@ class RecordingSelectionTests(RecordingImportTests):
             self.assertTrue(self.project.compiled_path, list(TaskUpdate.objects.values_list('message',flat=True)))
             html=(self.project.artifact_dir()/self.project.compiled_path).read_text()
             self.assertIn('Read by Reader',html)
+            self.assertIn('Light support',html);self.assertIn('Modern support',html)
+            self.assertIn('Separate study note',html)
             clips=list(output.rglob('*.wav'))
             self.assertGreaterEqual(len(clips),2)

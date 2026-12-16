@@ -51,6 +51,9 @@ class ProjectSnapshotTests(TestCase):
         stage_path.write_text('{"segments": ["original"]}', encoding="utf-8")
 
     def test_programmatic_save_and_restore_restores_db_rows_and_artifacts(self):
+        self.project.parallel_readings={"schema":1,"segments":[]}
+        self.project.parallel_readings_history=[{"package":{}}]
+        self.project.save(update_fields=["parallel_readings","parallel_readings_history"])
         ignored_old_snapshot = self.project.artifact_dir() / "snapshots" / "old" / "manifest.json"
         ignored_old_snapshot.parent.mkdir(parents=True, exist_ok=True)
         ignored_old_snapshot.write_text("old snapshot", encoding="utf-8")
@@ -83,7 +86,13 @@ class ProjectSnapshotTests(TestCase):
             '{"segments": ["changed"]}', encoding="utf-8"
         )
 
+        self.project.parallel_readings={}
+        self.project.parallel_readings_history=[]
+        self.project.save(update_fields=["parallel_readings","parallel_readings_history"])
         restored = restore_project_snapshot(self.project, snapshot_id=snapshot.snapshot_id)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.parallel_readings,{"schema":1,"segments":[]})
+        self.assertEqual(self.project.parallel_readings_history,[{"package":{}}])
 
         self.assertEqual(restored.name, "Before experiment")
         self.project.refresh_from_db()

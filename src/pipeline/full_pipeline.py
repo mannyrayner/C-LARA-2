@@ -12,6 +12,7 @@ from core.telemetry import NullTelemetry, Telemetry
 
 from .audio import AudioSpec, annotate_audio
 from .recorded_audio import attach_recorded_audio
+from .parallel_readings import attach_parallel_readings
 from .compile_html import CompileHTMLSpec, compile_html
 from .gloss import GlossSpec, annotate_gloss
 from .lemma import LemmaSpec, annotate_lemmas
@@ -75,6 +76,7 @@ class FullPipelineSpec:
     romanization_method: str = "auto"
     require_real_tts: bool = False
     audio_mode: str = "tts"
+    parallel_readings: dict[str, Any] | None = None
     recorded_audio_manifest: dict[str, Any] | None = None
     recorded_audio_root: Path | None = None
     persist_intermediates: bool = False
@@ -368,6 +370,7 @@ async def run_full_pipeline(
             _progress("audio", "done")
             telemetry.event(stage_op_id, "info", "stage done")
         elif stage == "compile_html":
+            current = attach_parallel_readings(current, spec.parallel_readings)
             if spec.audio_mode == "recorded":
                 if spec.recorded_audio_manifest is None or spec.recorded_audio_root is None:
                     raise ValueError("Recorded audio requires its reviewed manifest and media directory")

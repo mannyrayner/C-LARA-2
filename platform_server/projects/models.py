@@ -60,6 +60,8 @@ class Project(models.Model):
     audio_mode = models.CharField(max_length=16, choices=AUDIO_MODE_CHOICES, default=AUDIO_MODE_TTS)
     recorded_import = models.ForeignKey("RecordingImport", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="selected_by_projects")
+    parallel_readings = models.JSONField(default=dict, blank=True)
+    parallel_readings_history = models.JSONField(default=list, blank=True)
     compiled_path = models.CharField(max_length=512, blank=True)
     artifact_root = models.CharField(max_length=512, blank=True)
     is_published = models.BooleanField(default=False)

@@ -8374,6 +8374,7 @@ def _run_compile_task(
             require_real_tts=audio_mode != Project.AUDIO_MODE_NONE,
             audio_mode=audio_mode,
             **recorded_options,
+            parallel_readings=project.parallel_readings,
             persist_intermediates=True,
             progress_callback=tracked_progress_cb,
             start_stage=start_stage,
@@ -14846,6 +14847,7 @@ def clone_project(request: HttpRequest, pk: int) -> HttpResponse:
         segmentation_method=source_project.segmentation_method,
         romanization_method=source_project.romanization_method,
         audio_mode=source_project.audio_mode,
+        parallel_readings=source_project.parallel_readings,
     )
     _persist_project_source(clone)
     copied_files = _copy_latest_run_files(source_project, clone)
