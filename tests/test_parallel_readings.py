@@ -42,3 +42,14 @@ class ParallelReadingTests(unittest.TestCase):
         cleared=attach_parallel_readings(attached,{})
         self.assertNotIn('parallel_readings',cleared['pages'][0]['segments'][0]['annotations'])
         self.assertIn('audio',cleared['pages'][0]['segments'][0]['annotations'])
+
+    def test_regular_reader_preserves_explicit_verse_newlines(self):
+        text={'pages':[{'segments':[{'surface':'Line one\nLine two\nLine three',
+              'tokens':[{'surface':'Line one\nLine two\nLine three'}]}]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            asyncio.run(run_full_pipeline(FullPipelineSpec(text_obj=text,
+                start_stage='compile_html',audio_mode='none',output_dir=Path(tmp))))
+            page=next(Path(tmp).rglob('page_1.html'));output=page.read_text()
+            self.assertIn('Line one\nLine two\nLine three',output)
+            css=(page.parent/'static/clara_styles_main.css').read_text()
+            self.assertIn('.segment-surface, .reading-layer, .reading-notes p { white-space:pre-wrap; }',css)

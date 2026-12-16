@@ -213,3 +213,12 @@ Validation: 67 Django tests covering parallel imports, snapshots and recorded
 selection pass, plus three pipeline tests. The normal recorded compile worker
 retains layers while making no AI/TTS call. Migration dry-run and diff checks
 pass. Browser/listening acceptance and deployment remain pending.
+
+## Ordinary poetry line breaks
+
+The ordinary reader now uses the same explicit-newline preservation as parallel
+readings. A tercet retains its three source verse lines; narrow screens may wrap
+a long line. This does not change page boundaries, segment identities, annotation
+or audio units. A fourth pipeline test covers the ordinary-reader case.
+Several-tercet desktop pagination and importing existing scene images remain
+separate unfinished work. This branch change is not deployed yet.

@@ -519,7 +519,7 @@ def _write_static_assets(root: Path) -> None:
 nav a { margin-right: 0.5rem; }
 .page-container { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
 .parallel-readings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
-.parallel-readings .segment-surface, .reading-layer, .reading-notes p { white-space:pre-wrap; }
+.segment-surface, .reading-layer, .reading-notes p { white-space:pre-wrap; }
 @media(max-width:900px) { .parallel-readings { grid-template-columns:1fr; } }
 .main-text-pane-wrapper, .concordance-pane-wrapper { border: 1px solid #ccc; padding: 1rem; max-height: 90vh; overflow: auto; }
 .segment { display: block; margin-bottom: 0.75rem; }
