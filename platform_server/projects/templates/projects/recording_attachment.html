@@ -1,0 +1,17 @@
+{% extends 'projects/base.html' %}
+{% block content %}
+<h1>Add a reviewed recording to a dictionary entry</h1>
+<p><a href="{% url 'recording-review' project.pk job.review_id %}">Back to recording review</a></p>
+<p>Read by {{ job.manifest.reader }}. Source: {{ job.manifest.source }}</p>
+<p>This copies one reviewed clip as a draft audio contribution. It does not publish, replace existing recordings, regenerate audio, or change the project or entry text. Review and accept the contribution separately in the dictionary.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p role="status">Draft audio contribution saved.</p><a href="{% url 'community_dictionary:entry' saved.entry.dictionary_id saved.entry_id %}">Review the dictionary entry</a>{% endif %}
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit" name="action" value="preview">Preview attachment</button></form>
+{% if preview %}
+<h2>Confirm destination</h2><audio controls preload="none" src="{% url 'recording-clip' project.pk job.pk form.clip_index.value %}"></audio><p>{{ preview.dictionary.name }} · Entry {{ preview.pk }}: {{ preview.word }}</p>
+<form method="post">{% csrf_token %}{% for field in form %}{{ field.as_hidden }}{% endfor %}
+<input type="hidden" name="entry_version" value="{{ preview.text_version }}"><input type="hidden" name="wording_id" value="{{ preview.current_text_id }}">
+<label><input type="checkbox" name="permission_confirmed" required>I have permission to reuse this recording in this dictionary.</label>
+<button type="submit" name="action" value="attach">Add as draft audio</button></form>
+{% endif %}
+{% endblock %}

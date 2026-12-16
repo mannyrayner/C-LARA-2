@@ -117,6 +117,12 @@ def accept(contribution, user):
         setattr(entry, contribution.text_field, getattr(contribution, contribution.text_field))
         setattr(entry, counter, getattr(entry, counter) + 1)
         setattr(entry, pointer, contribution)
+    elif contribution.kind == 'audio' and contribution.provenance.get('origin') == 'reviewed_recording':
+        from pipeline.recorded_audio import text_digest
+        if (contribution.base_version != entry.text_version or
+                contribution.shared_from_id != entry.current_text_id or
+                contribution.provenance.get('text_sha256') != text_digest(entry.word)):
+            raise Conflict('The entry wording changed after this recording draft. Attach a reviewed clip for the current wording.')
     elif contribution.kind == 'image' and not entry.selected_image_id:
         entry.selected_image = contribution
     elif contribution.kind == 'audio' and contribution.provenance.get('origin') == 'synthetic':

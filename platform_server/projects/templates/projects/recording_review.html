@@ -45,7 +45,7 @@
 <p data-progress-url="{% url 'recording-progress' project.pk item.pk %}">{{ item.status }}. {{ item.error }}</p>
 <p><a href="{% url 'recording-review' project.pk recording.pk %}">Reload saved review and results</a> (save any edits first).</p>
 <ol>{% for event in item.progress %}<li>{{ event.at }}: {{ event.phase }} — {{ event.completed }}/{{ event.total }} passages</li>{% endfor %}</ol>
-{% if item.status == 'ready' %}<p>Clips are ready. A project owner can select this import for future compilation; selection does not publish.</p>{% if can_select %}<form method="post" action="{% url 'recording-select' project.pk item.pk %}">{% csrf_token %}<button type="submit">Use this recording for project narration</button></form>{% endif %}
+{% if item.status == 'ready' %}<p><a href="{% url 'recording-dictionary' project.pk item.pk %}">Add a reviewed clip to a dictionary entry</a></p><p>Clips are ready. A project owner can select this import for future compilation; selection does not publish.</p>{% if can_select %}<form method="post" action="{% url 'recording-select' project.pk item.pk %}">{% csrf_token %}<button type="submit">Use this recording for project narration</button></form>{% endif %}
 <table><thead><tr><th>Passage</th><th>Source interval (seconds)</th><th>Extracted clip</th></tr></thead><tbody>
 {% for row in item.manifest.segments %}<tr><td>{{ row.page }}.{{ row.segment }} {{ row.text }}</td><td>{{ row.start }}–{{ row.end }}</td><td><audio controls preload="none" src="{% url 'recording-clip' project.pk item.pk forloop.counter0 %}"></audio></td></tr>{% endfor %}
 </tbody></table>{% endif %}</section>{% endfor %}

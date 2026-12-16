@@ -283,3 +283,23 @@ A failed database write removes only the new uploaded file. Credit and permissio
 confirmation remain in the retained version's descriptive metadata. This uses
 existing image models; no schema migration is introduced. Staging/browser
 verification and installation of the recovered canto illustrations remain open.
+
+## Reviewed clips as dictionary drafts
+
+A ready import links to a two-step native attachment page. An editor chooses the
+dictionary entry and clip, previews the destination and clip, then confirms reuse
+permission. Both project and dictionary editing rights are required. Current
+review, grouped source, clip hashes, target wording/revision and language must
+match. Layout whitespace is ignored; words, case and punctuation remain bound.
+
+The copy uses existing private dictionary storage and audio contributions. It
+retains reader/source credits, source/clip hashes and import identity. Repeated
+submission for the same import, clip and wording reuses the prior pending or
+accepted contribution. Old audio and source clips remain; no text, project
+narration, publication setting or word audio changes. A failed database write
+cleans only newly copied files. This introduces no schema migration or paid call.
+
+Acceptance remains the dictionary's separate action. A pending reviewed-recording
+contribution cannot be accepted after the entry wording changes. This is not
+permission to attach arbitrary private recordings to another user's resource.
+Native staging/browser checks and the actual content clones remain unfinished.
