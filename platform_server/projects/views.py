@@ -8355,12 +8355,14 @@ def _run_compile_task(
             return
         audio_mode = (
             project.audio_mode
-            if project.audio_mode in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE}
+            if project.audio_mode in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE, Project.AUDIO_MODE_RECORDED}
             else Project.AUDIO_MODE_TTS
         )
         if audio_mode == Project.AUDIO_MODE_NONE:
             post_update("Audio mode is 'No audio / skip TTS'; the audio stage will not call TTS and compiled HTML will omit audio controls.")
 
+        from .recorded_selection import recording_pipeline_options
+        recorded_options = recording_pipeline_options(project) if audio_mode == Project.AUDIO_MODE_RECORDED else {}
         spec = FullPipelineSpec(
             text=text,
             text_obj=text_obj,
@@ -8371,6 +8373,7 @@ def _run_compile_task(
             audio_cache_dir=_audio_repository_dir(project.language),
             require_real_tts=audio_mode != Project.AUDIO_MODE_NONE,
             audio_mode=audio_mode,
+            **recorded_options,
             persist_intermediates=True,
             progress_callback=tracked_progress_cb,
             start_stage=start_stage,
@@ -8520,13 +8523,13 @@ def _run_compile_task(
             except Exception:
                 logger.exception("Unexpected failure while finalizing usage events for project=%s", project_id)
 
-        post_update(f"Building AI client: model={chosen_model}.")
-        client = _build_ai_client(
-            user=user,
-            model_name=chosen_model,
-            usage_reporter=usage_reporter,
-            detailed_telemetry=detailed_api_trace,
-        )
+        recorded_compile_only = audio_mode == Project.AUDIO_MODE_RECORDED and PIPELINE_ORDER.index(start_stage) >= PIPELINE_ORDER.index("audio")
+        client = None
+        if not recorded_compile_only:
+            post_update(f"Building AI client: model={chosen_model}.")
+            client = _build_ai_client(
+                user=user, model_name=chosen_model, usage_reporter=usage_reporter,
+                detailed_telemetry=detailed_api_trace)
         post_update("Running full pipeline.")
         try:
             result = asyncio.run(run_full_pipeline(spec, client=client))
@@ -8735,7 +8738,7 @@ def compile_project(request: HttpRequest, pk: int) -> HttpResponse:
     if romanization_method not in ROMANIZATION_METHOD_CHOICES:
         messages.error(request, "Unknown romanization method option.")
         return redirect(return_to)
-    if audio_mode not in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE}:
+    if audio_mode not in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE, Project.AUDIO_MODE_RECORDED}:
         messages.error(request, "Unknown audio mode option.")
         return redirect(return_to)
     update_fields: list[str] = []
@@ -8879,7 +8882,8 @@ def compile_project(request: HttpRequest, pk: int) -> HttpResponse:
         except Exception:
             logger.exception("Failed to copy prior run artifacts from %s", source_run)
 
-    if credits_enabled() and not has_minimum_balance_for_compile(request.user):
+    recorded_compile_only = audio_mode == Project.AUDIO_MODE_RECORDED and PIPELINE_ORDER.index(start_stage) >= PIPELINE_ORDER.index("audio")
+    if not recorded_compile_only and credits_enabled() and not has_minimum_balance_for_compile(request.user):
         min_required = minimum_compile_balance_usd()
         current_balance = get_user_balance_usd(request.user)
         messages.error(
@@ -8952,7 +8956,7 @@ def set_processing_options(request: HttpRequest, pk: int) -> HttpResponse:
     if romanization_method not in ROMANIZATION_METHOD_CHOICES:
         messages.error(request, "Unknown romanization method option.")
         return redirect(return_to)
-    if audio_mode not in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE}:
+    if audio_mode not in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE, Project.AUDIO_MODE_RECORDED}:
         messages.error(request, "Unknown audio mode option.")
         return redirect(return_to)
     update_fields: list[str] = []
@@ -11920,7 +11924,7 @@ def set_processing_options(request: HttpRequest, pk: int) -> HttpResponse:
     if romanization_method not in ROMANIZATION_METHOD_CHOICES:
         messages.error(request, "Unknown romanization method option.")
         return redirect(return_to)
-    if audio_mode not in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE}:
+    if audio_mode not in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE, Project.AUDIO_MODE_RECORDED}:
         messages.error(request, "Unknown audio mode option.")
         return redirect(return_to)
     update_fields: list[str] = []
@@ -14357,7 +14361,7 @@ def _import_open_project_source_zip(
         ) or "auto",
         audio_mode=(
             metadata.get("audio_mode")
-            if metadata.get("audio_mode") in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE}
+            if metadata.get("audio_mode") in {Project.AUDIO_MODE_TTS, Project.AUDIO_MODE_NONE, Project.AUDIO_MODE_RECORDED}
             else Project.AUDIO_MODE_TTS
         ),
     )

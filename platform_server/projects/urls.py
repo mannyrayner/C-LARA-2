@@ -5,6 +5,7 @@ from . import account_views, email_reset_views, recorded_views
 from .authentication_forms import LoginForm
 
 urlpatterns = [
+    path("projects/<int:pk>/recording-imports/<uuid:import_id>/select/", recorded_views.select, name="recording-select"),
     path("projects/<int:pk>/recording-imports/<uuid:import_id>/progress/", recorded_views.progress, name="recording-progress"),
     path("projects/<int:pk>/recording-imports/<uuid:import_id>/clips/<int:index>/", recorded_views.clip, name="recording-clip"),
     path("projects/<int:pk>/recordings/<uuid:review_id>/extract/", recorded_views.extract, name="recording-extract"),

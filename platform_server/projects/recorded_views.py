@@ -126,7 +126,9 @@ def review(request, pk, review_id):
                     error = str(exc)
     return render(request, 'projects/recording_review.html', {'project': project,
         'recording': recording, 'error': error, 'saved': saved, 'stale': stale,
-        'imports': recording.imports.order_by('-created_at')})
+        'imports': recording.imports.order_by('-created_at'),
+        'can_select': project.owner_id == request.user.pk or project.collaborators.filter(
+            user=request.user, role=ProjectCollaborator.ROLE_OWNER).exists()})
 
 
 @login_required
@@ -210,3 +212,24 @@ def clip(request, pk, import_id, index):
     response['Cache-Control'] = 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+@login_required
+@never_cache
+@require_http_methods(['POST'])
+def select(request, pk, import_id):
+    from .views import _get_project_for_user
+    from .recorded_selection import recording_pipeline_options
+    project = _get_project_for_user(pk=pk, user=request.user, min_role=ProjectCollaborator.ROLE_OWNER)
+    with transaction.atomic():
+        recording_import = get_object_or_404(RecordingImport.objects.select_for_update(),
+            pk=import_id, review__project=project, status='ready')
+        project.recorded_import = recording_import
+        try:
+            recording_pipeline_options(project)
+        except (ValueError, OSError) as exc:
+            return render(request, 'projects/recording_import_error.html',
+                          {'project': project, 'error': 'This recording is no longer current. Review the text and clips again.'}, status=409)
+        project.audio_mode = project.AUDIO_MODE_RECORDED
+        project.save(update_fields=['recorded_import', 'audio_mode', 'updated_at'])
+    return redirect('project-annotation-home', pk=pk)

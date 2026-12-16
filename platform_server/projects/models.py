@@ -33,9 +33,11 @@ class Project(models.Model):
     ]
     AUDIO_MODE_TTS = "tts"
     AUDIO_MODE_NONE = "none"
+    AUDIO_MODE_RECORDED = "recorded"
     AUDIO_MODE_CHOICES = [
         (AUDIO_MODE_TTS, "Use TTS audio"),
         (AUDIO_MODE_NONE, "No audio / skip TTS"),
+        (AUDIO_MODE_RECORDED, "Use selected human recording"),
     ]
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="projects")
@@ -56,6 +58,8 @@ class Project(models.Model):
     segmentation_method = models.CharField(max_length=32, default="auto")
     romanization_method = models.CharField(max_length=32, default="auto")
     audio_mode = models.CharField(max_length=16, choices=AUDIO_MODE_CHOICES, default=AUDIO_MODE_TTS)
+    recorded_import = models.ForeignKey("RecordingImport", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="selected_by_projects")
     compiled_path = models.CharField(max_length=512, blank=True)
     artifact_root = models.CharField(max_length=512, blank=True)
     is_published = models.BooleanField(default=False)

@@ -3,8 +3,9 @@
 Status: partial implementation. The shared aligner, Audacity label import and
 reviewed-recording pipeline/HTML compilation are implemented and tested locally.
 Source decoding and reviewed clip extraction are also implemented in the shared
-service. A first native project upload/timing-review page is implemented; its background extraction is connected. Project selection/compilation and deployment
-remain outstanding.
+service. Native project upload/timing review and background extraction are
+connected. Explicit ready-import selection now reaches normal project
+compilation; deployment and remaining presentation/import paths are outstanding.
 
 ## Intended behaviour
 
@@ -25,8 +26,8 @@ missing edges, repeated readings, joined words and timestamp problems. A supplie
 recording can produce different results with different recognizers; model size
 alone does not establish which proposed transcription is preferable.
 
-C-LARA-2 `Project.audio_mode` currently supports `tts` and `none`. The new path
-must reach the pipeline and compiler, not merely introduce a settings label.
+C-LARA-2 `Project.audio_mode` now supports `tts`, `none` and `recorded`, with an
+explicit selected-import relationship validated by the normal compile worker.
 Community Dictionaries already accepts uploaded recordings as contributions and
 can clone accepted text, media, vocabulary and reading sequences into a private
 copy. Reuse these ownership and dependency mechanisms.
@@ -34,8 +35,8 @@ copy. Reuse these ownership and dependency mechanisms.
 The pipeline now accepts `audio_mode="recorded"`, a `recorded_audio_manifest`
 and a `recorded_audio_root`. It revalidates both segment wording and clip hashes
 even on compile-only runs, copies the clips through the existing HTML media
-resolver and renders reader/source credits. The Django project settings do not
-expose this mode yet. Native uploads must validate media before making manifests.
+resolver and renders reader/source credits. Project settings expose this mode; a ready reviewed import must be selected
+explicitly. Native extraction validates source and clip media before making manifests.
 
 `pipeline.recorded_audio.timings_from_labels` accepts Audacity interval labels
 whose labels match segment IDs. It also supports point labels followed by an
@@ -79,7 +80,15 @@ reloading. Changed clip bytes, invalid indices and unauthorized access are
 rejected by the media view. No recognition-based proposals or three-column
 reading layer are connected to this native review page yet.
 
-Pending: project selection and recorded compilation. No ASR service is called
+Project owners can explicitly select a current ready import for future narration.
+The normal compile worker resolves its manifest/media directory, validates current
+text and clip bytes, and uses the existing recorded pipeline/compiler path.
+Audio/compile-only runs in this mode need neither an AI client nor minimum API
+credit. Existing TTS/no-audio modes retain their normal behaviour. Missing, stale
+or cross-project selections fail visibly, with no fallback to TTS. Selection
+does not publish; source/review/import history remains retained.
+
+Pending: proposal import and parallel reading/CD integration. No ASR service is called
 by the native page; label/transcript proposal import remains to connect.
 
 ## Indigenous-language route
@@ -141,7 +150,7 @@ publication of private study material is outside this initial integration.
 
 ## Remaining work
 
-Project audio selection/compilation,
+Timing-proposal import,
 parallel-reading support, Community Dictionaries attachment, browser acceptance,
 merge and deployment remain outstanding. The shared pipeline, compiler and
 source-extraction foundations are implemented; they are not a deployed native
