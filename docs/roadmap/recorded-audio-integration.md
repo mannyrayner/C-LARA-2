@@ -233,3 +233,36 @@ pinyin. The existing save test now checks all five stages and uses a valid
 non-MWE fixture. This correction still requires staged release. Longfellow's
 49 verified passage translations are preserved in private project579 snapshots;
 the original TTS baseline was restored until this defect is deployed.
+
+## Responsive reading and optional translation comparison (design)
+
+Keep passage identities and narration boundaries independent of presentation.
+A desktop continuous view can show several tercets while a narrow screen shows
+fewer. Preserve each tercet's explicit verse lines and existing audio controls.
+No source regrouping or audio regeneration is implied by this layout change.
+
+A future reader choice should distinguish the attributed Longfellow translation
+from a separately reviewed modern-English AI draft. Changing English support
+must leave Dante's original, word annotations and narration unchanged. Reading
+preference alone cannot establish comprehension or learning benefit.
+
+Research logging is a separate, unimplemented proposal. The resource should work
+fully when a visitor declines. Before collection, specify a voluntary opt-in,
+plain-language purpose, exact events, retention, access and withdrawal limits,
+and settle the applicable ethics-review route. Collect no pre-consent research
+events; a later opt-in must not backfill prior browsing. Avoid names, account IDs,
+IP addresses and free text in the research dataset. A random session identifier
+can still link events and should not be described as guaranteed anonymous;
+publish only appropriately aggregated results and explain re-identification risk.
+Stopping consent stops further collection. Explain when already aggregated data
+can no longer be removed. Translation selection and research consent remain
+independent. No research collector is implemented or enabled by this design note.
+
+## Manual-editor release checks
+
+Restore persistent page-editor and stage-editor navigation for editors regardless
+of the dialogue assistant's current suggestion; viewers do not get these controls.
+The phase-1 salvage fixture now splits between complete source words and asserts
+successful save, both resulting segments, retention on the unchanged page and
+invalidation of downstream data. Its old concatenated fixture inserted spaces
+inside a source word and was correctly rejected by the text-preservation guard.
