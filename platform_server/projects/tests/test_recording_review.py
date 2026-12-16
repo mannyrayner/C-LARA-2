@@ -142,3 +142,60 @@ class RecordingReviewTests(TestCase):
         self.client.force_login(self.viewer)
         self.assertEqual(self.client.post(url,{**data,'revision':'2'}).status_code,404)
         recording.refresh_from_db();self.assertEqual(recording.revision,2)
+
+    def proposal_data(self, recording):
+        return {'schema':1, 'source_sha256':recording.source_sha256, 'duration':3,
+                'segments':[{'page':r['page'], 'segment':r['segment'], 'text':r['text'],
+                    'proposals':[{'recognizer':'recognizer A', 'start':i, 'end':i+0.8,
+                        'heard':'<script>untrusted transcript</script>', 'boundary_complete':False,
+                        'issues':['missing_exact_boundary_anchor']},
+                        {'recognizer':'recognizer B', 'start':i+0.1, 'end':i+0.9,
+                         'heard':r['text'], 'boundary_complete':True, 'issues':[]}]}
+                    for i,r in enumerate(recording.rows)]}
+
+    def test_recognizer_alternatives_remain_unreviewed_and_cannot_extract(self):
+        recording,url=self.create_review()
+        self.client.post(url,self.values())
+        response=self.client.post(url,{'revision':'2','action':'import_proposals',
+            'proposal_json':json.dumps(self.proposal_data(recording))})
+        self.assertContains(response,'Review saved.')
+        self.assertContains(response,'recognizer A'); self.assertContains(response,'recognizer B')
+        self.assertContains(response,'Approximate boundary')
+        self.assertContains(response,'&lt;script&gt;untrusted transcript&lt;/script&gt;')
+        self.assertNotContains(response,'<script>untrusted transcript</script>')
+        recording.refresh_from_db();self.assertEqual(recording.revision,3)
+        self.assertTrue(recording.history[-1]['rows'][0]['approved'])
+        self.assertEqual(recording.rows[0]['text'],'First.')
+        self.assertEqual(len(recording.rows[0]['proposals']),2)
+        self.assertTrue(all(r['start']=='' and not r['approved'] for r in recording.rows))
+        extract=reverse('recording-extract',args=[self.project.pk,recording.pk])
+        self.assertEqual(self.client.post(extract,{'revision':'3'}).status_code,400)
+        self.assertFalse(recording.imports.exists())
+        self.project.refresh_from_db();self.assertEqual(self.project.audio_mode,'tts')
+
+    def test_proposals_fail_closed_on_wrong_source_text_identity_and_times(self):
+        import copy
+        recording,url=self.create_review();base=self.proposal_data(recording)
+        invalid=[[], {'schema':True}, {**base,'source_sha256':'0'*64},
+                 {**base,'segments':base['segments'][:1]}]
+        for field,value in [('text','Changed.'),('page',True),('segment',99)]:
+            d=copy.deepcopy(base);d['segments'][0][field]=value;invalid.append(d)
+        for field,value in [('start',float('nan')),('end',4),('boundary_complete','yes'),('issues',{})]:
+            d=copy.deepcopy(base);d['segments'][0]['proposals'][0][field]=value;invalid.append(d)
+        for data in invalid:
+            with self.subTest(data=data):
+                self.assertNotContains(self.client.post(url,{'revision':'1','action':'import_proposals',
+                    'proposal_json':json.dumps(data)}),'Review saved.')
+        recording.refresh_from_db();self.assertEqual(recording.revision,1)
+
+    def test_unmatched_proposal_rows_stale_edits_and_editor_access(self):
+        recording,url=self.create_review();data=self.proposal_data(recording)
+        data['segments'][1]['proposals']=[]
+        post={'revision':'1','action':'import_proposals','proposal_json':json.dumps(data)}
+        self.assertContains(self.client.post(url,post),'No matched span supplied')
+        self.assertContains(self.client.post(url,post),'another window')
+        self.text['pages'][0]['segments'][0]['surface']='Changed.'
+        self.assertContains(self.client.post(url,{**post,'revision':'2'}),'project text has changed')
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.post(url,{**post,'revision':'2'}).status_code,404)
+        recording.refresh_from_db();self.assertEqual(recording.revision,2)

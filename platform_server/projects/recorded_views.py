@@ -98,7 +98,11 @@ def review(request, pk, review_id):
                 error = 'This review was changed in another window. Reload before saving.'
             else:
                 try:
-                    if request.POST.get('action') == 'import_labels':
+                    if request.POST.get('action') == 'import_proposals':
+                        from .recorded_proposals import import_proposals
+                        rows = import_proposals(recording.rows,
+                            request.POST.get('proposal_json', ''), recording.source_sha256)
+                    elif request.POST.get('action') == 'import_labels':
                         labels = request.POST.get('label_text', '')
                         if len(labels) > 1024 * 1024:
                             raise ValueError('Use a label file smaller than 1 MB.')
@@ -131,7 +135,8 @@ def review(request, pk, review_id):
                     recording.history = recording.history + [{'revision': recording.revision,
                         'rows': recording.rows, 'changed_by': request.user.pk,
                         'at': timezone.now().isoformat(),
-                        'change': 'audacity_labels' if request.POST.get('action') == 'import_labels' else 'manual_review'}]
+                        'change': {'import_labels': 'audacity_labels', 'import_proposals': 'recognition_proposals'}.get(
+                            request.POST.get('action'), 'manual_review')}]
                     recording.rows = rows
                     recording.revision += 1
                     recording.save(update_fields=['rows', 'revision', 'history', 'updated_at'])

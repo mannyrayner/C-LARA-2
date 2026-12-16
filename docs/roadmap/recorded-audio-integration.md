@@ -77,8 +77,8 @@ Workers also retain timestamped phases and per-passage completion counts. The
 review page polls progress without discarding unsaved edits, and ready results
 show a table of source text, intervals and protected extracted-clip players after
 reloading. Changed clip bytes, invalid indices and unauthorized access are
-rejected by the media view. No recognition-based proposals or three-column
-reading layer are connected to this native review page yet.
+rejected by the media view. Saved recognition proposals and alternatives are connected below; the three-column
+reading layer remains pending.
 
 Project owners can explicitly select a current ready import for future narration.
 The normal compile worker resolves its manifest/media directory, validates current
@@ -88,8 +88,8 @@ credit. Existing TTS/no-audio modes retain their normal behaviour. Missing, stal
 or cross-project selections fail visibly, with no fallback to TTS. Selection
 does not publish; source/review/import history remains retained.
 
-Pending: recognition-based proposal import and parallel reading/CD integration. No ASR service is called
-by the native page; Audacity label proposals are connected below, while transcript imports remain to connect.
+Pending: raw timestamped-transcript adapters and parallel reading/CD integration. No ASR service is called
+by the native page; saved proposal packages and Audacity labels can be imported below.
 
 ## Indigenous-language route
 
@@ -150,7 +150,7 @@ publication of private study material is outside this initial integration.
 
 ## Remaining work
 
-ASR timing-proposal import and recognizer alternatives,
+Raw timestamped-transcript adapters,
 parallel-reading support, Community Dictionaries attachment, browser acceptance,
 merge and deployment remain outstanding. The shared pipeline, compiler and
 source-extraction foundations are implemented; they are not a deployed native
@@ -171,3 +171,24 @@ The 50-test Django review/import/selection suite passes, including label identit
 point-marker, malformed/overlapping/nonfinite timing, stale-edit and viewer-access
 checks. No recognition call is made by this path. Browser and release acceptance
 remain pending.
+
+## Saved recognition proposals
+
+The review page accepts a JSON package of precomputed alternatives. It does not
+run recognition or alignment in the web request. Schema 1 has `source_sha256`,
+positive `duration` and ordered `segments`. Each segment supplies current `page`,
+`segment`, authoritative `text` and up to six `proposals` (an empty list means no
+match). Each proposal has `recognizer`, finite `start`/`end`, raw recognized
+`heard` words, string-list `issues` and boolean `boundary_complete`.
+
+The source digest, passage identities and text must match before any rows change.
+Import stores alternatives while clearing current times and judgements. Candidate
+and context players use the proposed interval; choosing it fills editable times
+and clears approvals, but requires saving and listening review. The printed text
+never comes from recognized words. Every alternative retains its warnings;
+reported complete anchors do not certify word accuracy or the cut.
+
+Validation: 59 Django review/import/selection tests and the JavaScript playback/
+selection unit test pass. These do not establish browser or listening acceptance.
+Raw recognizer timestamp adapters, automatic recognition queueing and release
+remain separate unfinished work.
