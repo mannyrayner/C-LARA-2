@@ -1,0 +1,79 @@
+{% extends 'projects/base.html' %}
+{% block content %}
+<h1>Review recording: {{ project.title }}</h1>
+<p><a href="{% url 'recording-home' project.pk %}">All recordings</a></p>
+<p>Read by {{ recording.reader }}. Source: {{ recording.source_credit }}</p>
+<p>Set passage boundaries in seconds. Judge the spoken words separately from the join. A rough but usable join can be accepted. Saving these notes does not install or publish the recording; duration and decoding checks take place before extraction.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p role="status">Review saved.</p>{% endif %}
+{% if stale %}<p role="alert">The project text has changed; start a new review before importing audio.</p>{% endif %}
+<audio id="recording" controls preload="metadata" src="{% url 'recording-source' project.pk recording.pk %}"></audio>
+<details><summary>Import saved recognition proposals</summary>
+<p>Paste a source-bound JSON proposal package from an earlier alignment run. It must match this recording and every current passage. This does not run recognition. Alternatives and warnings remain visible, and no proposed cut is accepted automatically. Save any manual edits first; importing clears current times and approvals and retains previous review history.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}"><input type="hidden" name="action" value="import_proposals">
+<label>Proposal JSON<textarea name="proposal_json" required maxlength="1048576"></textarea></label>
+<button type="submit">Import recognition alternatives for review</button></form></details>
+<details><summary>Import Audacity timing labels</summary>
+<p>Paste tab-separated start, end and passage label columns. Use the passage identifiers shown below (for example, 1.1). Interval labels must cover every passage in order. Point labels also need a final <code>__end__</code> marker. No recognizer is required.</p>
+<p>Importing replaces the current proposed times and clears all words/join approvals. Earlier values remain in review history. Save any manual edits first. The supplied duration bounds proposals; extraction independently checks the actual recording.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}"><input type="hidden" name="action" value="import_labels">
+<label>Audacity labels<textarea name="label_text" required maxlength="1048576"></textarea></label>
+<label>Recording duration (seconds)<input type="number" name="source_duration" min="0.01" step="any" required></label>
+<button type="submit">Import unreviewed timing proposals</button></form></details>
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}">
+<table><thead><tr><th>Text</th><th>Start</th><th>End</th><th>Listen</th><th>Words match?</th><th>Join</th></tr></thead><tbody>
+{% for row in recording.rows %}<tr data-row="{{ forloop.counter0 }}">
+<td>{{ row.page }}.{{ row.segment }} {{ row.text }}
+{% if row.timing_source == 'recognition_proposals' %}<details><summary>Recognition alternatives — unreviewed</summary>
+{% for proposal in row.proposals %}<section><p>{{ proposal.recognizer }}: {{ proposal.start }}–{{ proposal.end }} s. {% if proposal.boundary_complete %}Complete boundary anchors reported; still needs listening.{% else %}<strong>Approximate boundary: words may fall outside this interval.</strong>{% endif %}</p>
+<p>Recognized: {{ proposal.heard }}</p><ul>{% for issue in proposal.issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+<button type="button" data-context="0" data-proposal-start="{{ proposal.start }}" data-proposal-end="{{ proposal.end }}">Play proposed cut</button>
+<button type="button" data-context="1.5" data-proposal-start="{{ proposal.start }}" data-proposal-end="{{ proposal.end }}">Play proposal with context</button>
+<button type="button" data-use-proposal data-proposal-start="{{ proposal.start }}" data-proposal-end="{{ proposal.end }}">Use these times (save review afterwards)</button></section>
+{% empty %}<p>No matched span supplied. Set times manually after listening.</p>{% endfor %}</details>{% endif %}</td>
+<td><input aria-label="Start passage {{ forloop.counter }}" name="start_{{ forloop.counter0 }}" type="number" step="0.01" min="0" value="{{ row.start }}"></td>
+<td><input aria-label="End passage {{ forloop.counter }}" name="end_{{ forloop.counter0 }}" type="number" step="0.01" min="0" value="{{ row.end }}"></td>
+<td><button type="button" data-context="0">Play passage</button><button type="button" data-context="1.5">Play with context</button></td>
+<td><select aria-label="Words passage {{ forloop.counter }}" name="words_{{ forloop.counter0 }}"><option value="">Unchecked</option><option value="yes" {% if row.words == 'yes' %}selected{% endif %}>Yes</option><option value="no" {% if row.words == 'no' %}selected{% endif %}>No</option></select></td>
+<td><select aria-label="Join passage {{ forloop.counter }}" name="join_{{ forloop.counter0 }}"><option value="">Unchecked</option><option value="good" {% if row.join == 'good' %}selected{% endif %}>Good</option><option value="rough" {% if row.join == 'rough' %}selected{% endif %}>Rough but usable</option><option value="bad" {% if row.join == 'bad' %}selected{% endif %}>Needs repair</option></select></td>
+</tr>{% endfor %}</tbody></table><button type="submit">Save review notes</button></form>
+<h2>Extract approved passages</h2>
+<p>Save your review notes first, then extract. This validates and cuts the recording in the background. Extraction does not change project narration or publish content. Repeated clicks reuse the same import.</p>
+<form method="post" action="{% url 'recording-extract' project.pk recording.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ recording.revision }}"><button type="submit">Extract reviewed passages</button></form>
+{% for item in imports %}
+<section><h3>Extraction for review {{ item.revision }}</h3>
+<p data-progress-url="{% url 'recording-progress' project.pk item.pk %}">{{ item.status }}. {{ item.error }}</p>
+<p><a href="{% url 'recording-review' project.pk recording.pk %}">Reload saved review and results</a> (save any edits first).</p>
+<ol>{% for event in item.progress %}<li>{{ event.at }}: {{ event.phase }} — {{ event.completed }}/{{ event.total }} passages</li>{% endfor %}</ol>
+{% if item.status == 'ready' %}<p><a href="{% url 'recording-dictionary' project.pk item.pk %}">Add a reviewed clip to a dictionary entry</a></p><p>Clips are ready. A project owner can select this import for future compilation; selection does not publish.</p>{% if can_select %}<form method="post" action="{% url 'recording-select' project.pk item.pk %}">{% csrf_token %}<button type="submit">Use this recording for project narration</button></form>{% endif %}
+<table><thead><tr><th>Passage</th><th>Source interval (seconds)</th><th>Extracted clip</th></tr></thead><tbody>
+{% for row in item.manifest.segments %}<tr><td>{{ row.page }}.{{ row.segment }} {{ row.text }}</td><td>{{ row.start }}–{{ row.end }}</td><td><audio controls preload="none" src="{% url 'recording-clip' project.pk item.pk forloop.counter0 %}"></audio></td></tr>{% endfor %}
+</tbody></table>{% endif %}</section>{% endfor %}
+<script>
+(() => {
+const labels = {validating_source:'Checking source', source_decoded:'Source decoded', extracting:'Extracting passages', clips_validated:'Clips validated'};
+document.querySelectorAll('[data-progress-url]').forEach(element => {
+const poll = async () => { try {const response = await fetch(element.dataset.progressUrl, {cache:'no-store'}); if (!response.ok) return;
+const data = await response.json(), latest = data.progress[data.progress.length-1];
+element.textContent = data.status + (latest ? ': ' + (labels[latest.phase] || latest.phase) + ' — ' + latest.completed + '/' + latest.total + ' passages' : '') + (data.error ? '. ' + data.error : '');
+if (data.status === 'queued' || data.status === 'running') setTimeout(poll, 3000);
+} catch (_) {element.textContent = 'Progress could not be refreshed. Reload to check the saved result.';} }; poll(); });
+const audio = document.getElementById('recording'); let stop = null;
+audio.addEventListener('timeupdate', () => { if (stop !== null && audio.currentTime >= stop) { audio.pause(); stop = null; } });
+document.querySelectorAll('[data-context]').forEach(button => button.addEventListener('click', () => {
+const row = button.closest('tr'), startField = row.querySelector('[name^="start_"]'), endField = row.querySelector('[name^="end_"]');
+const startValue = button.dataset.proposalStart ?? startField.value, endValue = button.dataset.proposalEnd ?? endField.value;
+if (startValue === '' || endValue === '') return;
+const start = Number(startValue), end = Number(endValue), context = Number(button.dataset.context);
+if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return;
+stop = end + context; audio.currentTime = Math.max(0, start-context); audio.play().catch(() => {stop = null;});
+}));
+document.querySelectorAll('[data-use-proposal]').forEach(button => button.addEventListener('click', () => {
+const row = button.closest('tr');
+row.querySelector('[name^="start_"]').value = button.dataset.proposalStart;
+row.querySelector('[name^="end_"]').value = button.dataset.proposalEnd;
+row.querySelector('[name^="words_"]').value = '';
+row.querySelector('[name^="join_"]').value = '';
+})); })();
+</script>
+{% endblock %}

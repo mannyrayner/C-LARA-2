@@ -33,9 +33,11 @@ class Project(models.Model):
     ]
     AUDIO_MODE_TTS = "tts"
     AUDIO_MODE_NONE = "none"
+    AUDIO_MODE_RECORDED = "recorded"
     AUDIO_MODE_CHOICES = [
         (AUDIO_MODE_TTS, "Use TTS audio"),
         (AUDIO_MODE_NONE, "No audio / skip TTS"),
+        (AUDIO_MODE_RECORDED, "Use selected human recording"),
     ]
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="projects")
@@ -56,6 +58,10 @@ class Project(models.Model):
     segmentation_method = models.CharField(max_length=32, default="auto")
     romanization_method = models.CharField(max_length=32, default="auto")
     audio_mode = models.CharField(max_length=16, choices=AUDIO_MODE_CHOICES, default=AUDIO_MODE_TTS)
+    recorded_import = models.ForeignKey("RecordingImport", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="selected_by_projects")
+    parallel_readings = models.JSONField(default=dict, blank=True)
+    parallel_readings_history = models.JSONField(default=list, blank=True)
     compiled_path = models.CharField(max_length=512, blank=True)
     artifact_root = models.CharField(max_length=512, blank=True)
     is_published = models.BooleanField(default=False)
@@ -737,3 +743,48 @@ class ExerciseItem(models.Model):
 
     class Meta:
         ordering = ["order_index", "id"]
+
+
+from .recorded_storage import RecordingStorage
+
+
+def recording_source_path(instance, filename):
+    suffix = Path(filename).suffix.lower()
+    return f'project_{instance.project_id}/{instance.pk}/source{suffix}'
+
+
+class RecordingReview(models.Model):
+    """Private source and immutable text snapshot, with optimistic review edits."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='recording_reviews')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    source_file = models.FileField(storage=RecordingStorage(), upload_to=recording_source_path)
+    source_sha256 = models.CharField(max_length=64)
+    reader = models.CharField(max_length=200)
+    source_credit = models.TextField()
+    permission_confirmed = models.BooleanField(default=False)
+    text_snapshot = models.JSONField(default=dict)
+    rows = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=1)
+    history = models.JSONField(default=list)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class RecordingImport(models.Model):
+    """A frozen review revision has at most one extraction attempt."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    review = models.ForeignKey(RecordingReview, on_delete=models.CASCADE, related_name='imports')
+    revision = models.PositiveIntegerField()
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    review_data = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, default='queued')
+    manifest = models.JSONField(default=dict)
+    progress = models.JSONField(default=list)
+    output_directory = models.TextField(blank=True)
+    error = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['review', 'revision'], name='unique_recording_review_import')]

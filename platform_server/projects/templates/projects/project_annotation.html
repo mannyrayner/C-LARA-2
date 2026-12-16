@@ -1,11 +1,20 @@
 {% extends "projects/base.html" %}
 {% block title %}Project: {{ object.title }}{% endblock %}
 {% block content %}
+<p><a href="{% url 'parallel-readings' project.pk %}">Import parallel study readings</a></p>
 <h1>{{ object.title }}</h1>
 <p><a class="btn secondary" href="{% url 'project-detail' object.pk %}">← Back to project</a></p>
 <p>{{ object.description }}</p>
 <p>Language: {{ object.language }} → {{ object.target_language }}</p>
 <p>Audio: {{ object.get_audio_mode_display }}</p>
+{% if current_user_role != "viewer" %}
+<nav aria-label="Manual annotation editors">
+  <a href="{% url 'existing-image-import' object.pk %}">Reuse an existing illustration</a>
+  <a href="{% url 'manual-page-annotation' object.pk %}">Page-by-page editor</a>
+  <a href="{% url 'manual-top-level' object.pk %}">Stage editors</a>
+</nav>
+{% endif %}
+{% if current_user_role != "viewer" %}<p><a href="{% url 'recording-home' object.pk %}">Review a human recording</a></p>{% endif %}
 {% if current_user_role == "owner" %}
   <form method="post" action="{% url 'project-processing-options' object.pk %}" style="border:1px solid #ddd; padding:0.75rem; margin:0.75rem 0; background:#fafafa;">
     {% csrf_token %}

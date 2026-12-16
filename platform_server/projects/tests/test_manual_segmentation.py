@@ -548,22 +548,22 @@ class ManualSegmentationEditorTests(TestCase):
         self.assertNotContains(resp, "inconsistent with base text")
 
     def test_phase_1_save_salvages_phase_2_for_unchanged_pages_and_invalidates_downstream(self):
-        self.project.source_text = "AaaBbb"
+        self.project.source_text = "Aaa Bb b"
         self.project.save(update_fields=["source_text", "updated_at"])
         run_dir = self.project.artifact_dir() / "runs" / "run_seed" / "stages"
         run_dir.mkdir(parents=True, exist_ok=True)
         seg1_payload = {
             "l2": "en",
-            "surface": "Aaa<page>Bbb",
+            "surface": "Aaa<page>Bb b",
             "pages": [
                 {"surface": "Aaa", "segments": [{"surface": "Aaa"}], "annotations": {}},
-                {"surface": "Bbb", "segments": [{"surface": "Bbb"}], "annotations": {}},
+                {"surface": "Bb b", "segments": [{"surface": "Bb b"}], "annotations": {}},
             ],
             "annotations": {},
         }
         seg2_payload = {
             "l2": "en",
-            "surface": "Aaa<page>Bbb",
+            "surface": "Aaa<page>Bb b",
             "pages": [
                 {
                     "surface": "Aaa",
@@ -571,8 +571,8 @@ class ManualSegmentationEditorTests(TestCase):
                     "annotations": {},
                 },
                 {
-                    "surface": "Bbb",
-                    "segments": [{"surface": "Bbb", "tokens": [{"surface": "B"}, {"surface": "bb"}]}],
+                    "surface": "Bb b",
+                    "segments": [{"surface": "Bb b", "tokens": [{"surface": "B"}, {"surface": "b b"}]}],
                     "annotations": {},
                 },
             ],
@@ -584,10 +584,11 @@ class ManualSegmentationEditorTests(TestCase):
 
         resp = self.client.post(
             reverse("manual-segmentation-phase-1", args=[self.project.pk]),
-            {"editable_surface": "Aaa<page>Bb||b"},
+            {"editable_surface": "Aaa<page>Bb|| b"},
             follow=True,
         )
         self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, "Text hash mismatch")
 
         latest_stage_dir = self._latest_run_stage_dir()
         salvaged_seg2 = json.loads((latest_stage_dir / "segmentation_phase_2.json").read_text(encoding="utf-8"))
@@ -595,6 +596,8 @@ class ManualSegmentationEditorTests(TestCase):
         self.assertEqual(first_page_tokens, [{"surface": "A"}, {"surface": "aa"}])
         second_page_tokens = salvaged_seg2["pages"][1]["segments"][0]["tokens"]
         self.assertEqual(second_page_tokens, [{"surface": "Bb"}])
+        self.assertEqual(len(salvaged_seg2["pages"][1]["segments"]), 2)
+        self.assertEqual(salvaged_seg2["pages"][1]["segments"][1]["surface"], " b")
         self.assertFalse((latest_stage_dir / "translation.json").exists())
 
     def test_annotation_home_uses_latest_stage_files_across_runs(self):
@@ -1537,9 +1540,9 @@ class ManualSegmentationEditorTests(TestCase):
             reverse("manual-page-annotation", args=[self.project.pk]),
             {
                 "translation_text_0_0": "Bonjour le monde",
-                "mwe_id_0_0_0": "m1",
+                "mwe_id_0_0_0": "",
                 "mwe_id_0_0_1": "",
-                "mwe_id_0_0_2": "m1",
+                "mwe_id_0_0_2": "",
                 "lemma_0_0_0": "hello",
                 "pos_0_0_0": "INTJ",
                 "gloss_0_0_0": "salut",
@@ -1554,6 +1557,13 @@ class ManualSegmentationEditorTests(TestCase):
             translation["pages"][0]["segments"][0]["annotations"].get("translation"),
             "Bonjour le monde",
         )
+        for stage in ("mwe", "lemma", "gloss", "pinyin"):
+            payload = json.loads((stage_dir / f"{stage}.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                payload["pages"][0]["segments"][0]["annotations"].get("translation"),
+                "Bonjour le monde",
+                stage,
+            )
         lemma = json.loads((stage_dir / "lemma.json").read_text(encoding="utf-8"))
         self.assertEqual(lemma["pages"][0]["segments"][0]["tokens"][0]["annotations"].get("lemma"), "hello")
         self.assertEqual(lemma["pages"][0]["segments"][0]["tokens"][0]["annotations"].get("pos"), "INTJ")

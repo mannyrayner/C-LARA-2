@@ -1,0 +1,10 @@
+{% extends 'projects/base.html' %}{% block content %}
+<h1>Parallel readings: {{ project.title }}</h1>
+<p><a href="{% url 'project-annotation-home' project.pk %}">Back to annotation</a></p>
+<p>Import original / lightly edited / modern study readings. Each passage must match the current original text. Only the original uses project narration; the other readings are text support. Changes in the lightly edited reading are highlighted against the original; omissions are shown struck through. Keep explanations in notes. These are study aids, not a critical edition.</p>
+<p>Schema 1 contains ordered segments with page, segment, original, light, modern and notes. Optional verse_start/verse_end identify verse ranges. Previous imports are retained in project history. Saving does not compile or publish; compile HTML to use these layers. Changed source wording prevents stale readings from compiling.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}{% if saved %}<p role="status">Readings saved.</p>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}">
+<label>Reading package JSON<textarea name="readings_json" maxlength="1048576" rows="20">{{ package_json }}</textarea></label>
+<button type="submit">Save reading layers</button><button type="submit" name="action" value="clear">Remove reading layers</button></form>
+{% endblock %}

@@ -1,10 +1,20 @@
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from . import views
-from . import account_views, email_reset_views
+from . import account_views, email_reset_views, recorded_views, parallel_views, existing_image_views, recorded_dictionary
 from .authentication_forms import LoginForm
 
 urlpatterns = [
+    path("projects/<int:pk>/recording-imports/<uuid:import_id>/dictionary/", recorded_dictionary.attachment, name="recording-dictionary"),
+    path("projects/<int:pk>/existing-images/", existing_image_views.import_image, name="existing-image-import"),
+    path("projects/<int:pk>/parallel-readings/", parallel_views.readings, name="parallel-readings"),
+    path("projects/<int:pk>/recording-imports/<uuid:import_id>/select/", recorded_views.select, name="recording-select"),
+    path("projects/<int:pk>/recording-imports/<uuid:import_id>/progress/", recorded_views.progress, name="recording-progress"),
+    path("projects/<int:pk>/recording-imports/<uuid:import_id>/clips/<int:index>/", recorded_views.clip, name="recording-clip"),
+    path("projects/<int:pk>/recordings/<uuid:review_id>/extract/", recorded_views.extract, name="recording-extract"),
+    path("projects/<int:pk>/recordings/", recorded_views.home, name="recording-home"),
+    path("projects/<int:pk>/recordings/<uuid:review_id>/", recorded_views.review, name="recording-review"),
+    path("projects/<int:pk>/recordings/<uuid:review_id>/source/", recorded_views.source, name="recording-source"),
     path("accounts/password/reset/", include(email_reset_views.patterns())),
     path("accounts/login/", auth_views.LoginView.as_view(template_name="projects/login.html", authentication_form=LoginForm), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
