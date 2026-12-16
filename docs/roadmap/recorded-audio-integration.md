@@ -266,3 +266,20 @@ The phase-1 salvage fixture now splits between complete source words and asserts
 successful save, both resulting segments, retention on the unchanged page and
 invalidation of downstream data. Its old concatenated fixture inserted spaces
 inside a source word and was correctly rejected by the text-preservation guard.
+
+## Existing illustration import
+
+The annotation page now links to an editor-only upload form for an existing
+JPEG/PNG, target page, source/credit and reuse-permission confirmation. It stores
+an immutable image variant in the existing project image workflow. Selecting it
+as the main page illustration is explicit; older versions remain. Without that
+selection, the existing main image stays selected. Import does not generate,
+compile or publish, and changes no text, readings or audio.
+
+The form checks project revision and current grouped-text identity under the
+project lock. Invalid pages, stale text, unsupported/corrupt files, images over
+10 MB or 20 megapixels, viewer/outsider access and missing permission are rejected.
+A failed database write removes only the new uploaded file. Credit and permission
+confirmation remain in the retained version's descriptive metadata. This uses
+existing image models; no schema migration is introduced. Staging/browser
+verification and installation of the recovered canto illustrations remain open.

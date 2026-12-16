@@ -1,0 +1,12 @@
+{% extends "projects/base.html" %}
+{% block content %}
+<h1>Reuse an existing illustration: {{ project.title }}</h1>
+<p><a href="{% url 'project-annotation-home' project.pk %}">Back to annotation</a> · <a href="{% url 'project-image-pages' project.pk %}">Page image versions</a></p>
+<p>Upload an existing JPEG or PNG, give its source/credit and confirm permission. Earlier versions remain available. Importing does not generate an image, compile or publish the project.</p>
+{% if saved %}<p role="status">Existing illustration imported.</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<p>Current pages: {{ page_numbers|join:", " }}</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Import existing illustration</button></form>
+<h2>Retained versions</h2>
+<ul>{% for variant in variants %}<li>Page {{ variant.page.page_number }}, version {{ variant.variant_index }}: {{ variant.image_revised_prompt }}</li>{% empty %}<li>No versions yet.</li>{% endfor %}</ul>
+{% endblock %}
