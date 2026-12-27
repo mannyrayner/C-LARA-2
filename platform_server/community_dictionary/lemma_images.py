@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef, Q
+from django.db.models import Exists, F, Max, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -79,6 +79,19 @@ def accepted(entry):
                 or part.status != 'accepted' or getattr(part, field) != getattr(entry, field)):
             return False
     return (not ids or public.contributions(entry.dictionary).filter(pk__in=ids, entry=entry).count() == len(ids))
+
+
+def membership_scope(user, dictionary):
+    """Another person's invitation or acceptance does not change this approval."""
+    scope = {'owner': dictionary.owner_id, 'policy': dictionary.membership_policy}
+    if user.pk != dictionary.owner_id:
+        # Keep a revocation effective even if the same role is restored before
+        # the next worker runs. Only applied decisions for this member count.
+        scope['member'] = dictionary.memberships.filter(user=user).annotate(
+            last_change=Max('membershipdecision__base_revision',
+                            filter=Q(membershipdecision__status='applied'))
+        ).values('pk', 'role', 'accepted', 'status', 'last_change').order_by('pk').first()
+    return scope
 
 
 def quote(user, dictionary):
@@ -191,6 +204,9 @@ def request(entry, user, *, automatic=False, replace=False, extra_allowance=Fals
     if row and row.status in ACTIVE and row.updated_at > timezone.now()-timedelta(minutes=10):
         raise Conflict('This word picture is still being prepared. Please wait before starting another attempt.')
     values = quote(user, entry.dictionary)
+    # Keep the numeric revision for the cost receipt and the original preview
+    # checks. Once approved, bind work to the requester's own authority.
+    values['membership_scope'] = membership_scope(user, entry.dictionary)
     if row is None:
         row = LemmaImage(entry=entry, requested_by=user)
     else:
@@ -258,6 +274,17 @@ def run_next(user_id):
             return
 
 
+def quote_matches(user, dictionary, approved):
+    current_quote = quote(user, dictionary)
+    expected = {k: v for k, v in approved.items() if k != 'daily_allowance'}
+    # Older jobs lack a requester snapshot and retain the global counter check.
+    if 'membership_scope' in expected:
+        current_quote.pop('membership')
+        expected.pop('membership')
+        current_quote['membership_scope'] = membership_scope(user, dictionary)
+    return current_quote == expected
+
+
 def permitted(row):
     entry, user = row.entry, row.requested_by
     d = get_dictionary(user, entry.dictionary_id)
@@ -265,7 +292,7 @@ def permitted(row):
     entry.dictionary = d
     if (not user.is_active or not enabled(d) or not current(row) or
             (row.automatic and (not d.automatic_word_images or d.owner_id != user.pk)) or
-            quote(user, d) != {k:v for k,v in row.quote.items() if k != 'daily_allowance'}):
+            not quote_matches(user, d, row.quote)):
         raise Conflict('The word, permissions, payment or AI settings changed. Prepare a fresh attempt.')
     example_ids = row.analysis.get('example_ids', [])
     if example_ids and public.contributions(d).filter(pk__in=example_ids,

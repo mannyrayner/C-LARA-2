@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from . import test_lemma_images as fixtures
 from . import test_word_picture_overview as overview_fixtures
-from community_dictionary import lemma_images as pictures, lemma_picture_costs as costs
+from community_dictionary import lemma_images as pictures, lemma_picture_costs as costs, membership
 from community_dictionary.models import ImageStudy, LemmaImage, Membership
 
 
@@ -83,6 +83,59 @@ class AllMissingWordPicturesTests(TestCase):
         self.assertEqual(batch['unknown'],0)
         self.assertEqual(pictures.daily_usage(self.d,self.owner)['account_used'],2)
 
+    @override_settings(COMMUNITY_DICTIONARY_IMAGE_DAILY_LIMIT=1)
+    def test_invitation_and_join_do_not_stop_an_approved_owner_batch(self):
+        first, second = self.word(), self.word('hund', 'dog')
+        data = self.confirmation(self.preview(), extra_allowance='on')
+        self.assertEqual(self.client.post(self.url('word-images'), data).status_code, 302)
+        self.assertEqual(self.client.post(self.url('people'), {
+            'action': 'invite', 'username': self.outsider.username, 'role': 'co_owner',
+        }).status_code, 302)
+        self.run_job(LemmaImage.objects.get(entry=first))
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.post(self.url('join')).status_code, 302)
+        self.run_job(LemmaImage.objects.get(entry=second))
+        self.assertEqual(LemmaImage.objects.filter(status='ready').count(), 2)
+        self.assertEqual(costs.batch_summary(self.d, self.owner)['finished'], 2)
+
+    def test_co_owner_approval_survives_another_join_but_not_revoke_and_restore(self):
+        member = Membership.objects.get(dictionary=self.d, user=self.member)
+        membership.propose(self.owner, self.d, 'role', member, 'co_owner')
+        Membership.objects.create(dictionary=self.d, user=self.outsider)
+        self.client.force_login(self.member)
+        first, second, third = self.word(), self.word('hund', 'dog'), self.word('mus', 'mouse')
+        data = self.confirmation(self.preview(), extra_allowance='on')
+        self.assertEqual(self.client.post(self.url('word-images'), data).status_code, 302)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.post(self.url('join')).status_code, 302)
+        row = LemmaImage.objects.get(entry=first)
+        self.run_job(row)
+        self.assertEqual(row.status, 'ready')
+        membership.propose(self.owner, self.d, 'deactivate', member)
+        row = LemmaImage.objects.get(entry=second)
+        analysis, image = self.run_job(row)
+        analysis.assert_not_called()
+        image.assert_not_called()
+        self.assertEqual(row.status, 'failed')
+        membership.propose(self.owner, self.d, 'reactivate', member)
+        row = LemmaImage.objects.get(entry=third)
+        analysis, image = self.run_job(row)
+        analysis.assert_not_called()
+        image.assert_not_called()
+        self.assertEqual(row.status, 'failed')
+
+    def test_legacy_queued_quote_keeps_its_original_membership_check(self):
+        row = self.attempt()
+        row.quote.pop('membership_scope')
+        row.save(update_fields=['quote'])
+        self.assertTrue(pictures.quote_matches(self.owner, self.d, row.quote))
+        self.d.membership_revision += 1
+        self.d.save(update_fields=['membership_revision'])
+        analysis, image = self.run_job(row)
+        analysis.assert_not_called()
+        image.assert_not_called()
+        self.assertEqual(row.status, 'failed')
+
     def test_removed_pictures_are_included_only_by_explicit_preview_option(self):
         removed=self.removed()
         LemmaImage.objects.filter(entry=removed).update(snapshot={})
@@ -157,4 +210,3 @@ class AllMissingWordPicturesTests(TestCase):
             self.client.post(reverse('community_dictionary:set-language'),{'language':language})
             self.assertContains(self.client.get(self.url('word-images')),button)
             self.assertContains(self.preview(),preview)
-
