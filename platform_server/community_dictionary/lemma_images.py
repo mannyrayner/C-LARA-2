@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef, Q
+from django.db.models import Exists, F, Max, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -81,6 +81,19 @@ def accepted(entry):
     return (not ids or public.contributions(entry.dictionary).filter(pk__in=ids, entry=entry).count() == len(ids))
 
 
+def membership_scope(user, dictionary):
+    """Another person's invitation or acceptance does not change this approval."""
+    scope = {'owner': dictionary.owner_id, 'policy': dictionary.membership_policy}
+    if user.pk != dictionary.owner_id:
+        # Keep a revocation effective even if the same role is restored before
+        # the next worker runs. Only applied decisions for this member count.
+        scope['member'] = dictionary.memberships.filter(user=user).annotate(
+            last_change=Max('membershipdecision__base_revision',
+                            filter=Q(membershipdecision__status='applied'))
+        ).values('pk', 'role', 'accepted', 'status', 'last_change').order_by('pk').first()
+    return scope
+
+
 def quote(user, dictionary):
     model, _key, personal, allowance = images.configuration(user)
     analysis_model, _key, _personal, prices = photo_ai.configuration(user)
@@ -91,7 +104,7 @@ def quote(user, dictionary):
         'input': str(prices['input']), 'output': str(prices['output']),
         'style': style.pk if style else None, 'style_description': style.body if style else DEFAULT_STYLE,
         'policy': dictionary.image_generation_revision,
-        'membership': dictionary.membership_revision,
+        'membership': membership_scope(user, dictionary),
         'participation': Participation.objects.filter(dictionary=dictionary, user=user).values_list('revision', flat=True).first() or 0}
 
 
@@ -258,6 +271,14 @@ def run_next(user_id):
             return
 
 
+def quote_matches(user, dictionary, approved):
+    current_quote = quote(user, dictionary)
+    # Keep the original check for older jobs that only recorded a global counter.
+    if isinstance(approved.get('membership'), int):
+        current_quote['membership'] = dictionary.membership_revision
+    return current_quote == {k: v for k, v in approved.items() if k != 'daily_allowance'}
+
+
 def permitted(row):
     entry, user = row.entry, row.requested_by
     d = get_dictionary(user, entry.dictionary_id)
@@ -265,7 +286,7 @@ def permitted(row):
     entry.dictionary = d
     if (not user.is_active or not enabled(d) or not current(row) or
             (row.automatic and (not d.automatic_word_images or d.owner_id != user.pk)) or
-            quote(user, d) != {k:v for k,v in row.quote.items() if k != 'daily_allowance'}):
+            not quote_matches(user, d, row.quote)):
         raise Conflict('The word, permissions, payment or AI settings changed. Prepare a fresh attempt.')
     example_ids = row.analysis.get('example_ids', [])
     if example_ids and public.contributions(d).filter(pk__in=example_ids,

@@ -162,7 +162,11 @@ This overview needs no additional schema migration beyond 0030. Operational
 cost/batch receipts remain private and are excluded from dictionary exports.
 
 Source revisions, access, participation, policy and pricing are rechecked before
-provider stages and publication. A changed word or meaning invalidates its
+provider stages and publication. Inviting someone else or accepting an invitation
+does not interrupt another person's newly approved word pictures. The approval
+tracks the requester’s own role and applied membership decisions, so restoring
+revoked access requires a fresh approval. Jobs queued with the older dictionary-wide
+membership counter retain their original check. A changed word or meaning invalidates its
 picture for learning until an editor updates the decision. An older worker
 cannot overwrite a newer manual choice. Withdrawal dependencies include the
 lemma, translation and any shared style for new independent-lemma images.
