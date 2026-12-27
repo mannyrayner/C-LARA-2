@@ -104,7 +104,7 @@ def quote(user, dictionary):
         'input': str(prices['input']), 'output': str(prices['output']),
         'style': style.pk if style else None, 'style_description': style.body if style else DEFAULT_STYLE,
         'policy': dictionary.image_generation_revision,
-        'membership': membership_scope(user, dictionary),
+        'membership': dictionary.membership_revision,
         'participation': Participation.objects.filter(dictionary=dictionary, user=user).values_list('revision', flat=True).first() or 0}
 
 
@@ -204,6 +204,9 @@ def request(entry, user, *, automatic=False, replace=False, extra_allowance=Fals
     if row and row.status in ACTIVE and row.updated_at > timezone.now()-timedelta(minutes=10):
         raise Conflict('This word picture is still being prepared. Please wait before starting another attempt.')
     values = quote(user, entry.dictionary)
+    # Keep the numeric revision for the cost receipt and the original preview
+    # checks. Once approved, bind work to the requester's own authority.
+    values['membership_scope'] = membership_scope(user, entry.dictionary)
     if row is None:
         row = LemmaImage(entry=entry, requested_by=user)
     else:
@@ -273,10 +276,13 @@ def run_next(user_id):
 
 def quote_matches(user, dictionary, approved):
     current_quote = quote(user, dictionary)
-    # Keep the original check for older jobs that only recorded a global counter.
-    if isinstance(approved.get('membership'), int):
-        current_quote['membership'] = dictionary.membership_revision
-    return current_quote == {k: v for k, v in approved.items() if k != 'daily_allowance'}
+    expected = {k: v for k, v in approved.items() if k != 'daily_allowance'}
+    # Older jobs lack a requester snapshot and retain the global counter check.
+    if 'membership_scope' in expected:
+        current_quote.pop('membership')
+        expected.pop('membership')
+        current_quote['membership_scope'] = membership_scope(user, dictionary)
+    return current_quote == expected
 
 
 def permitted(row):

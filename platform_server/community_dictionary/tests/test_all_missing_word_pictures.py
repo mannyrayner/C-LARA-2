@@ -126,7 +126,7 @@ class AllMissingWordPicturesTests(TestCase):
 
     def test_legacy_queued_quote_keeps_its_original_membership_check(self):
         row = self.attempt()
-        row.quote['membership'] = self.d.membership_revision
+        row.quote.pop('membership_scope')
         row.save(update_fields=['quote'])
         self.assertTrue(pictures.quote_matches(self.owner, self.d, row.quote))
         self.d.membership_revision += 1
