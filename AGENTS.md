@@ -54,6 +54,15 @@ requires his approval. Include the correspondent when the thread and the
 standing rules support it. Keep recipient details and private correspondence
 rules in the private monitor.
 
+### Community Dictionaries content
+
+Before starting or resuming content creation or revision, read
+[Editorial checks](docs/howto/community-editorial-checks.md) and the job’s private
+checkpoint. Record the guide revision, relevant checks, evidence and next action
+privately. When a change affects a batch, check where an editor can inspect a
+result and revise the remaining work. Keep the public guide separate from
+correspondence, permissions and completed review records.
+
 ## Perform the local task
 
 For substantive Community Dictionaries changes, maintain the development study
