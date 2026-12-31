@@ -60,6 +60,31 @@ class PublicPicturePracticeTests(TestCase):
         self.assertFalse(PictureCapture.objects.exists())
         self.review.assert_not_called()
 
+    def test_visitor_menu_distinguishes_sign_in_from_payment(self):
+        from community_dictionary import practice_views
+        page_data = practice_views.page_data
+        link = self.url('picture-practice')
+        for mode in ['paid', 'sponsored', 'paused']:
+            def menu(*args, **kwargs):
+                return dict(page_data(*args, **kwargs), practice_payment=mode)
+            with patch.object(practice_views, 'page_data', side_effect=menu):
+                for client, signed_in in [(Client(), False), (self.client, True)]:
+                    with self.subTest(mode=mode, signed_in=signed_in):
+                        page = client.get(self.url('public-practice'))
+                        self.assertContains(page, 'Start flashcards')
+                        self.assertNotContains(page, 'any charges')
+                        if mode == 'paused':
+                            self.assertContains(page, 'Free picture practice is paused')
+                            self.assertNotContains(page, link)
+                        else:
+                            self.assertContains(page, link)
+                            self.assertContains(page, 'You can practise without joining' if signed_in
+                                                else 'Log in to practise without joining')
+                        self.assertEqual(b'Free during the trial.' in page.content, mode == 'sponsored')
+                        self.assertEqual(b'estimated cost' in page.content, signed_in and mode == 'paid')
+        self.assertFalse(PictureCapture.objects.exists())
+        self.review.assert_not_called()
+
     def test_visitor_without_membership_can_practise_privately_and_cannot_contribute(self):
         self.assertContains(self.client.get(self.url('public-practice')), self.url('picture-practice'))
         page = self.client.get(self.url('picture-practice'), follow=True)

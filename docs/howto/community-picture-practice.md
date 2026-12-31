@@ -6,6 +6,11 @@ the dictionary. This works on public full dictionaries with picture
 descriptions enabled for a supported language. The other visitor games
 remain available without signing in.
 
+Signing in never starts a request or charges your account. When the free
+trial is active, the visitor menu says so before login. When paused, the
+menu explains that your credits will not be used. In ordinary paid mode,
+you see the estimate after login and must agree before requesting feedback.
+
 Learners outside the group see only pictures, categories, words, meanings
 and recordings available in visitor view. Practice grants no rights to
 contribute, discuss, review or manage content. Existing group members can
