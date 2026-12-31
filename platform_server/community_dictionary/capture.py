@@ -113,7 +113,7 @@ def charge(study, operation, cost, model, suffix, provider='openai'):
         notes=('Google synthesis usage/estimate before allowances and tax; provider invoice is authoritative.' if provider=='google' else
                'Returned token usage, or estimated TTS duration/input cost; provider invoice is authoritative.'))
 
-def account(study_id, stage, response, *, transcription=False):
+def account(study_id, stage, response, *, transcription=False, ticket=None):
     with transaction.atomic():
         study=fetch(study_id,True)
         if stage in study.usage:
@@ -124,7 +124,11 @@ def account(study_id, stage, response, *, transcription=False):
             estimate_openai_token_cost_usd(study.model,counts['input_tokens'],counts['output_tokens']) if counts else None)
         study.usage={**study.usage,stage:{'cost_usd':str(cost) if cost is not None else None, 'tokens':counts}}
         study.save(update_fields=['usage'])
-        charge(study,stage,cost,capture_ai.ASR_MODEL if transcription else study.model,stage)
+        if ticket is not None:
+            from . import practice_fund
+            practice_fund.metered(ticket, usage)
+        else:
+            charge(study,stage,cost,capture_ai.ASR_MODEL if transcription else study.model,stage)
 
 def prepare(study_id):
     with transaction.atomic():
@@ -370,6 +374,10 @@ def speak(clip_id):
         key=speech_allowed(clip,payment=True)
         if clip.entry_id and available_audio(clip):
             clip.status='ready'; clip.save(update_fields=['status']); return
+        ticket = None
+        if clip.capture.input_mode == 'practice':
+            from . import practice_fund
+            ticket = practice_fund.reserve(clip.capture, 'speech', clip.pk)
         clip.status='running'; clip.save(update_fields=['status'])
         if clip.capture.input_mode == 'refresh':
             clip.report = {'refresh_started_at': timezone.now().isoformat()}
@@ -402,7 +410,10 @@ def speak(clip_id):
             locks()
             current=CaptureSpeech.objects.select_for_update().select_related('capture__dictionary','capture__user').get(pk=clip_id)
             if not current.report or (current.capture.input_mode == 'refresh' and not current.report.get('accounted')):
-                charge(current.capture,'speech',tts.report_cost(report),report.get('model',tts.MODEL),f'speech:{clip_id}', provider=report.get('provider','openai'))
+                if ticket is not None:
+                    practice_fund.speech(ticket, report)
+                else:
+                    charge(current.capture,'speech',tts.report_cost(report),report.get('model',tts.MODEL),f'speech:{clip_id}', provider=report.get('provider','openai'))
                 current.report={'accounted':True,**report} if current.status!='discarded' else {'accounted':True}
             try: speech_allowed(current)
             except (Conflict,Http404): prepared=None

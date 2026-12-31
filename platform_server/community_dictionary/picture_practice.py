@@ -14,7 +14,7 @@ from .storage import path_for
 
 log = logging.getLogger(__name__)
 VERSION = 'picture-practice-6'
-from . import practice_review
+from . import practice_fund, practice_review
 SCHEMA = practice_review.SCHEMA
 INSTRUCTIONS = practice_review.INSTRUCTIONS
 LEVELS = ['unspecified', 'beginner', 'low_intermediate', 'high_intermediate', 'advanced']
@@ -46,9 +46,21 @@ def save_choices(user, dictionary, values):
     row.save(update_fields=['consent', 'updated_at'])
 
 
-def quote(user, dictionary):
-    model, _key, personal, prices = photo_ai.configuration(user)
-    return {'version': VERSION, 'model': model, 'personal': personal,
+def quote(user, dictionary, *, continuing=False):
+    fund = practice_fund.current()
+    mode = fund.mode if continuing else practice_fund.mode(fund)
+    scope = {'fund_revision': fund.revision} if fund.revision else {}
+    if mode == 'sponsored' and timezone.now() < practice_fund.END:
+        model, prices = photo_ai.pricing_configuration()
+        practice_fund.check_rates(model, prices)
+        practice_fund.project_key()
+        personal = False
+        scope['sponsored'] = True
+    elif mode == 'paid':
+        model, _key, personal, prices = photo_ai.configuration(user)
+    else:
+        raise Conflict(practice_fund.PAUSED)
+    return {**scope, 'version': VERSION, 'model': model, 'personal': personal,
         'help_audio': dictionary.tts_enabled and tts.language_code(dictionary.language) in tts.LANGUAGES.values(),
         'feedback_audio': dictionary.tts_enabled and tts.language_code(dictionary.language) in tts.LANGUAGES.values(),
         'input': str(prices['input']), 'output': str(prices['output']),
@@ -87,7 +99,7 @@ def permitted(study, *, payment=False):
         raise Conflict('The original picture is no longer available. Choose another picture.')
     if payment:
         approved = study.result['practice']['quote']
-        expected = quote(study.user, dictionary)
+        expected = quote(study.user, dictionary, continuing=True)
         # An already-consented v5 attempt can finish under its original scope.
         # Only fresh v6 consent includes automatic final-feedback speech.
         if approved.get('version') == 'picture-practice-5' and 'feedback_audio' not in approved:
@@ -95,6 +107,8 @@ def permitted(study, *, payment=False):
             expected['version'] = 'picture-practice-5'
         if approved != expected:
             raise Conflict('The AI settings or prices changed. Start a new practice attempt.')
+        if approved.get('sponsored'):
+            return practice_fund.project_key()
         if not has_minimum_balance_for_compile(study.user):
             raise Conflict('Your balance is too low. Add credit before continuing practice.')
         return photo_ai.api_credentials(study.user)[0]
@@ -144,13 +158,15 @@ def run(pk):
                 key = permitted(study, payment=True)
                 info = study.result['practice']
                 stage = info['stage']
+                cost_stage = 'confirmed' if stage == 'review' and info.get('confirmed') else stage
+                ticket = practice_fund.reserve(study, cost_stage)
                 diagnostic(study, stage, 'started')
                 study.status = 'processing'
                 study.save(update_fields=['status', 'result'])
             began = time.monotonic()
             if stage == 'transcribe':
                 response = capture_ai.transcribe(path_for(study.recording_path), tts.language_code(study.language), key)
-                capture.account(pk, 'practice_transcription', response, transcription=True)
+                capture.account(pk, 'practice_transcription', response, transcription=True, ticket=ticket)
                 text = getattr(response, 'text', '').strip()
                 if not text or len(text) > 255:
                     raise ValueError('transcript_length')
@@ -160,7 +176,7 @@ def run(pk):
                     language=study.language, feedback_language=info['feedback_language'], model=study.model,
                     api_key=key, mode=info['mode'], level=info.get('level', 'unspecified'), confirmed=info.get('confirmed', False))
                 charge_stage = 'practice_feedback_confirmed' if info.get('confirmed') else 'practice_feedback'
-                capture.account(pk, charge_stage, response)
+                capture.account(pk, charge_stage, response, ticket=ticket)
                 # Retain bounded provider output privately even if validation fails.
                 with transaction.atomic():
                     current = capture.fetch(pk, True)

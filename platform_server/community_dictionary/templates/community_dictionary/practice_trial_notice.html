@@ -1,0 +1,14 @@
+{% load i18n %}{% get_current_language as lang %}
+{% if consent %}
+{% if lang == "fr" %}J’accepte l’envoi à OpenAI de l’image et de mon texte ou enregistrement pour cette séance. Mes essais et mes journaux restent privés sauf si je les partage. Le projet utilise un code pseudonyme pour compter les personnes qui reviennent un autre jour.
+{% elif lang == "sk" %}Súhlasím s odoslaním obrázka a môjho textu alebo nahrávky spoločnosti OpenAI počas tohto cvičenia. Moje pokusy a záznamy zostanú súkromné, pokiaľ ich nezdieľam. Projekt pomocou pseudonymného kódu počíta, koľko ľudí sa vráti v iný deň.
+{% else %}I agree to send the picture and my text or recording to OpenAI for this session. My attempts and logs stay private unless I share them. The project uses a coded identifier to count how many people come back on another day.{% endif %}
+{% elif paused %}
+<p class="notice">{% if lang == "fr" %}L’essai gratuit est suspendu. Aucun crédit personnel ne sera débité.
+{% elif lang == "sk" %}Bezplatné cvičenie je pozastavené. Z vášho kreditu sa nič neodpočíta.
+{% else %}Free picture practice is paused. No personal credits will be used.{% endif %}</p>
+{% else %}
+<p class="help">{% if lang == "fr" %}Gratuit pendant l’essai, y compris la reconnaissance vocale, les commentaires et l’audio. Vos crédits et votre clé personnelle ne sont pas utilisés.
+{% elif lang == "sk" %}Počas skúšobnej prevádzky je rozpoznávanie reči, spätná väzba aj zvuk zadarmo. Váš kredit ani osobný kľúč sa nepoužijú.
+{% else %}Free during the trial, including speech recognition, feedback and audio. Your credits and personal key are never used.{% endif %}</p>
+{% endif %}

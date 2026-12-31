@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from . import practice, picture_practice
+from . import practice, picture_practice, practice_fund
 from .lexicon import outdated_tts
 from .models import Contribution
 from .permissions import get_dictionary
@@ -30,7 +30,9 @@ def home(request, pk):
 def page_data(request, dictionary, rows, categories, *, public=False):
     modes = [{'value': mode, 'label': gettext(label), 'count': len(practice.eligible(rows, mode))}
              for mode, label in practice.MODES]
-    return dict(categories=categories, selected_category=request.GET.get('category', ''),
+    # The visitor and member menus must agree, even before login.
+    return dict(practice_payment=practice_fund.mode(practice_fund.current()),
+        categories=categories, selected_category=request.GET.get('category', ''),
         practice_modes=modes, has_cards=any(mode['count'] for mode in modes),
         puzzle_count=len(practice.puzzle_candidates(rows)),
         practice_data_url=reverse('community_dictionary:' + ('public-practice-data' if public else 'practice-data'), args=[dictionary.pk]))
