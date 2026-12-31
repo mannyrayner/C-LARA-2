@@ -23,7 +23,6 @@ def home(request, pk):
     dictionary = get_dictionary(request.user, pk)
     rows, categories, _ = practice.catalogue(dictionary, request.GET.get('category', ''))
     return render(request, 'community_dictionary/practice.html', context(request, dictionary,
-        practice_payment=practice_fund.mode(practice_fund.current()),
         describe_pictures=not dictionary.is_simple and picture_practice.available(dictionary),
         **page_data(request, dictionary, rows, categories)))
 
@@ -31,7 +30,9 @@ def home(request, pk):
 def page_data(request, dictionary, rows, categories, *, public=False):
     modes = [{'value': mode, 'label': gettext(label), 'count': len(practice.eligible(rows, mode))}
              for mode, label in practice.MODES]
-    return dict(categories=categories, selected_category=request.GET.get('category', ''),
+    # The visitor and member menus must agree, even before login.
+    return dict(practice_payment=practice_fund.mode(practice_fund.current()),
+        categories=categories, selected_category=request.GET.get('category', ''),
         practice_modes=modes, has_cards=any(mode['count'] for mode in modes),
         puzzle_count=len(practice.puzzle_candidates(rows)),
         practice_data_url=reverse('community_dictionary:' + ('public-practice-data' if public else 'practice-data'), args=[dictionary.pk]))

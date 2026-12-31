@@ -49,6 +49,25 @@ class SponsoredPracticeTests(TestCase):
         self.assertFalse(CreditLedgerEntry.objects.exists())
         self.assertFalse(AIUsageCharge.objects.exists())
 
+    def test_member_and_visitor_menus_share_the_current_trial_state(self):
+        from django.test import Client
+        self.d.public_browsing_enabled = True
+        self.d.save()
+        guest = Client()
+        visitor = Client()
+        visitor.force_login(self.outsider)
+        for action, mode in [('enable', 'sponsored'), ('pause', 'paused'), ('paid', 'paid')]:
+            self.command(action)
+            for client, name in [(guest, 'public-practice'), (visitor, 'public-practice'),
+                                 (self.client, 'practice')]:
+                with self.subTest(mode=mode, name=name):
+                    page = client.get(self.url(name))
+                    self.assertEqual(page.context['practice_payment'], mode)
+                    self.assertContains(page, 'Start flashcards')
+                    self.assertNotContains(page, 'any charges')
+        self.assertFalse(PracticeReservation.objects.exists())
+        self.assert_free()
+
     def test_voice_at_zero_credit_with_personal_key_and_repeat_delivery(self):
         Profile.objects.update_or_create(user=self.user, defaults={
             'use_personal_openai_key': True, 'openai_api_key': 'personal-test'})
