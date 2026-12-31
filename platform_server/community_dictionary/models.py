@@ -806,3 +806,28 @@ class PortSpeech(models.Model):
     report = models.JSONField(default=dict)
     class Meta:
         constraints = [models.UniqueConstraint(fields=['run','entry','text'], name='cd_port_shared_speech')]
+
+
+class PracticeFund(models.Model):
+    """One fixed pool across all dictionaries and workers in this database."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    mode = models.CharField(max_length=12, default='paid')
+    revision = models.PositiveIntegerField(default=0)
+    committed = models.PositiveIntegerField(default=0)  # USD millionths
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(check=models.Q(id=1, committed__lte=100_000_000),
+                                   name='cd_single_practice_fund'),
+        ]
+
+
+class PracticeReservation(models.Model):
+    """No cascading link to an expiring practice attempt or learner account."""
+    key = models.CharField(max_length=100, primary_key=True)
+    fund = models.ForeignKey(PracticeFund, on_delete=models.PROTECT)
+    participant = models.CharField(max_length=64)
+    stage = models.CharField(max_length=20)
+    reserved = models.PositiveIntegerField()
+    settled = models.PositiveIntegerField(null=True)
+    created_at = models.DateTimeField(default=timezone.now)

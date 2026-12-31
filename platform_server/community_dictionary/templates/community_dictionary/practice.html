@@ -9,7 +9,9 @@
 {% if describe_pictures %}<section class="panel"><h2>{% translate "Describe a picture" %}</h2>
 <p>{% translate "Speak or type a few words about a picture, then get private AI feedback." %}</p>
 <a class="button" href="{% url 'community_dictionary:picture-practice' dictionary.pk %}?category={{ selected_category|urlencode }}">{% translate "Describe a picture" %}</a>
-<p class="help">{% translate "AI charges are shown before you start. Nothing is added to the dictionary." %}</p></section>{% endif %}
+{% if practice_payment == 'sponsored' %}{% include 'community_dictionary/practice_trial_notice.html' %}
+{% elif practice_payment == 'paused' %}{% include 'community_dictionary/practice_trial_notice.html' with paused=True %}
+{% else %}<p class="help">{% translate "AI charges are shown before you start. Nothing is added to the dictionary." %}</p>{% endif %}</section>{% endif %}
 <div id="practice" data-url="{{ practice_data_url }}" data-category="{{ selected_category }}">
   <p id="practice-status" role="status" aria-live="polite"></p>
   <div id="practice-choices">

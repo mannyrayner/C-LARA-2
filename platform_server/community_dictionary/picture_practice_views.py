@@ -52,7 +52,7 @@ class PracticeForm(forms.Form):
     feedback_language = forms.ChoiceField(label=L_('Language for explanations'))
     voice = forms.ChoiceField(choices=VOICE_CHOICES, label=L_('AI voice'))
     permission = forms.BooleanField(label=L_(
-        'I agree to send this picture and my text or recording to OpenAI and pay the estimated cost.'))
+        'I agree to send this picture and my text or recording to OpenAI.'))
     quote = forms.CharField(widget=forms.HiddenInput)
     level = forms.ChoiceField(required=False, label=L_('My proficiency'), choices=[
         ('unspecified', L_('Not specified')), *LEVELS])
