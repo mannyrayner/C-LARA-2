@@ -8,7 +8,8 @@ from django.utils import timezone
 from projects.billing import has_minimum_balance_for_compile
 from . import capture, capture_ai, photo_ai, tts, writing_ai
 from .models import Contribution, ContributionPreference, PictureCapture, Participation
-from .permissions import get_dictionary
+from .permissions import dictionaries_for
+from . import public_browsing as public
 from .services import Conflict
 from .storage import path_for
 
@@ -20,7 +21,45 @@ INSTRUCTIONS = practice_review.INSTRUCTIONS
 LEVELS = ['unspecified', 'beginner', 'low_intermediate', 'high_intermediate', 'advanced']
 
 
+def get_practice_dictionary(user, pk):
+    """Resolve access afresh, including under the submission lock and in workers.
+
+    Only this exercise has a public route. Never manufacture a membership or
+    pass a public dictionary to a contribution or general capture endpoint.
+    """
+    if not user.is_authenticated or not user.is_active:
+        raise Http404
+    dictionary = dictionaries_for(user).filter(pk=pk).first()
+    if dictionary is not None:
+        return dictionary
+    dictionary = get_object_or_404(public.dictionaries(), pk=pk, presentation_mode='full')
+    if not available(dictionary) or excluded(user, dictionary):
+        raise Http404
+    # A request-local marker on this freshly fetched instance, never persisted.
+    dictionary.practice_public = True
+    return dictionary
+
+
+def excluded(user, dictionary):
+    from .models import Membership
+    return (Participation.objects.filter(user=user, dictionary=dictionary, withdrawn=True).exists()
+            or Membership.objects.filter(user=user, dictionary=dictionary, status='inactive').exists())
+
+
+def public_revision(dictionary):
+    if getattr(dictionary, 'practice_public', False):
+        return dictionary.public_browsing_revision
+    return None
+
+
 def images(dictionary, category=''):
+    if public_revision(dictionary) is not None:
+        qs = public.contributions(dictionary).filter(kind='image').exclude(
+            file_path='').exclude(pk=dictionary.image_style_id)
+        if category:
+            qs = qs.filter(entry_id__in=public.entries(dictionary).filter(
+                public_category=category).values('pk'))
+        return qs
     qs = Contribution.objects.filter(entry__dictionary=dictionary, entry__archived=False,
         kind='image', status='accepted').exclude(file_path='').exclude(pk=dictionary.image_style_id)
     if category:
@@ -53,7 +92,8 @@ def quote(user, dictionary):
         'feedback_audio': dictionary.tts_enabled and tts.language_code(dictionary.language) in tts.LANGUAGES.values(),
         'input': str(prices['input']), 'output': str(prices['output']),
         'language': dictionary.language, 'explanation': dictionary.explanation_language or 'English',
-        'revision': dictionary.capture_revision, 'membership': dictionary.membership_revision}
+        'revision': dictionary.capture_revision, 'membership': dictionary.membership_revision,
+        **({'public_revision': public_revision(dictionary)} if public_revision(dictionary) is not None else {})}
 
 
 def estimate(values):
@@ -76,7 +116,11 @@ def own(user, dictionary, pk):
 
 
 def permitted(study, *, payment=False):
-    dictionary = get_dictionary(study.user, study.dictionary_id)
+    dictionary = get_practice_dictionary(study.user, study.dictionary_id)
+    # Earlier attempts without this field were member-only. A change of
+    # audience or a disable/re-enable cycle invalidates even queued work.
+    if study.result.get('practice', {}).get('quote', {}).get('public_revision') != public_revision(dictionary):
+        raise Conflict('The practice settings or your participation changed. Start again from Practise.')
     revision = Participation.objects.filter(user=study.user, dictionary=dictionary).values_list('revision', flat=True).first() or 0
     if (not available(dictionary) or study.status == 'discarded' or study.expires_at <= timezone.now() or
             dictionary.capture_revision != study.revision or dictionary.membership_revision != study.membership_revision or

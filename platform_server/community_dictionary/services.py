@@ -32,7 +32,7 @@ def digest_request(request, ignore_fields=()):
     return digest.hexdigest()
 
 
-def submit_once(request, dictionary, scope, callback, *, ignore_fields=()):
+def submit_once(request, dictionary, scope, callback, *, ignore_fields=(), resolve_dictionary=get_dictionary):
     """The receipt and all database writes commit together. Rollbacks remove new files."""
     try:
         token = uuid.UUID(request.POST.get('submission_id', ''))
@@ -52,7 +52,7 @@ def submit_once(request, dictionary, scope, callback, *, ignore_fields=()):
     try:
         with transaction.atomic():
             Dictionary.objects.select_for_update().get(pk=dictionary.pk)
-            get_dictionary(request.user, dictionary.pk)
+            resolve_dictionary(request.user, dictionary.pk)
             receipt = Submission.objects.create(token=token, user=request.user, dictionary=dictionary, scope=scope, digest=digest)
             result = callback(created_paths)
             receipt.result_url = result
