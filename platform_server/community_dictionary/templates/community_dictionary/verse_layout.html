@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if editor and entry.entry_type == 'sentence' and entry.current_text_id and entry.word %}
+<details class="panel"><summary>{% translate "Set verse line breaks" %}</summary>
+  <form method="post" action="{% url 'community_dictionary:review' dictionary.pk entry.current_text_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="previous" value="{{ entry.current_text.provenance.verse_starts|join:',' }}">
+    <label>{% translate "Start a new line with Enter. To remove the breaks, put the passage on one line." %}
+      <textarea name="lines" dir="{{ dictionary.text_direction }}" rows="6" maxlength="1024" required>{% if verse_lines %}{% for line in verse_lines %}{{ line }}{% if not forloop.last %}
+{% endif %}{% endfor %}{% else %}{{ entry.word }}{% endif %}</textarea>
+    </label>
+    <p class="help">{% translate "Keep the same words and punctuation. The recording and vocabulary links will stay in place." %}</p>
+    <button name="action" value="verse">{% translate "Save line breaks" %}</button>
+  </form>
+</details>
+{% endif %}

@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if editor and c.can_confirm_pronunciation %}
+<form method="post" action="{% url 'community_dictionary:review' dictionary.pk c.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="text" value="{{ entry.current_text_id }}">
+  <input type="hidden" name="meaning" value="{{ entry.current_meaning_id }}">
+  <p><bdi>{{ entry.word }}</bdi> — <bdi>{{ entry.meaning }}</bdi></p>
+  <label><input type="checkbox" name="heard" value="yes" required>
+    {% translate "I listened and the pronunciation still fits this meaning." %}</label>
+  <button name="action" value="confirm-pronunciation">{% translate "Use this recording again" %}</button>
+</form>
+{% endif %}

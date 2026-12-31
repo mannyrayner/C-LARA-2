@@ -9082,3 +9082,55 @@ msgstr "Vybrať alebo nahradiť obrázok"
 
 msgid "No picture available"
 msgstr "Obrázok nie je k dispozícii"
+
+msgid "The passage has changed. Reload before setting line breaks."
+msgstr "Úryvok sa zmenil. Pred úpravou zalomení riadkov obnovte stránku."
+
+msgid "The line breaks have changed. Reload the page."
+msgstr "Zalomenia riadkov sa zmenili. Obnovte stránku."
+
+msgid "Change line breaks only. Keep every word and omit blank lines."
+msgstr ""
+"Zmeňte iba zalomenia riadkov. Zachovajte všetky slová a vynechajte prázdne "
+"riadky."
+
+msgid "Reload and review the pronunciation for the current word and meaning."
+msgstr ""
+"Obnovte stránku a skontrolujte výslovnosť slova v jeho aktuálnom význame."
+
+msgid "The earlier recording is incomplete."
+msgstr "Predchádzajúca nahrávka je neúplná."
+
+msgid "The recording could not be copied. No changes were made."
+msgstr "Nahrávku sa nepodarilo skopírovať. Nič sa nezmenilo."
+
+msgid "Set verse line breaks"
+msgstr "Nastaviť konce veršov"
+
+msgid ""
+"Start a new line with Enter. To remove the breaks, put the passage on one "
+"line."
+msgstr ""
+"Nový verš začnite stlačením klávesu Enter. Ak chcete odstrániť zalomenia, "
+"umiestnite celý úryvok na jeden riadok."
+
+msgid ""
+"Keep the same words and punctuation. The recording and vocabulary links will"
+" stay in place."
+msgstr ""
+"Zachovajte slová aj interpunkciu. Nahrávka a odkazy na slovnú zásobu zostanú"
+" zachované."
+
+msgid "Save line breaks"
+msgstr "Uložiť zalomenia riadkov"
+
+msgid "I listened and the pronunciation still fits this meaning."
+msgstr ""
+"Po vypočutí nahrávky potvrdzujem, že výslovnosť stále zodpovedá tomuto "
+"významu."
+
+msgid "Use this recording again"
+msgstr "Znova použiť túto nahrávku"
+
+msgid "Check earlier recordings in Contributions & versions"
+msgstr "Skontrolovať staršie nahrávky v časti Príspevky a verzie"
