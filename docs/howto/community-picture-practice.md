@@ -1,6 +1,31 @@
 # Describe a picture: private speaking and writing practice
 
-Open **Practise → Describe a picture**. Speak or type a few words in the dictionary's
+Open **Practise → Describe a picture**. From a public dictionary, choose
+**Log in** if prompted. You can use your existing account without joining
+the dictionary. This works on public full dictionaries with picture
+descriptions enabled for a supported language. The other visitor games
+remain available without signing in.
+
+Signing in never starts a request or charges your account. When the free
+trial is active, the visitor menu says so before login. When paused, the
+menu explains that your credits will not be used. In ordinary paid mode,
+you see the estimate after login and must agree before requesting feedback.
+
+Learners outside the group see only pictures, categories, words, meanings
+and recordings available in visitor view. Practice grants no rights to
+contribute, discuss, review or manage content. Existing group members can
+still practise with their private dictionaries. An invitation stays pending
+until the person explicitly joins. An inactive membership or a withdrawal
+continues to block picture practice.
+
+Private attempts are checked against their owner and current access, including
+before background processing and when replaying audio. Disabling public
+browsing stops public attempts. Re-enabling it requires a new attempt and
+fresh consent. The same account, cost and daily allowance checks apply.
+
+## Trying a picture
+
+Speak or type a few words in the dictionary's
 text language. A description, imagined story or dialogue is welcome. Current
 accepted pictures are selected within the chosen category. Another picture avoids
 the same image file when another is available.

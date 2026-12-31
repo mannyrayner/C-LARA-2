@@ -5,7 +5,7 @@ import json
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from . import public_browsing as public, practice_views
+from . import public_browsing as public, practice_views, picture_practice
 from .public_views import visitor_page, context
 from .lemma_images import clue_picture
 
@@ -57,7 +57,10 @@ def catalogue(dictionary, category='', *, visitor=True):
 def home(request, pk):
     dictionary = get_object_or_404(public.dictionaries(), pk=pk)
     rows, categories, _ = catalogue(dictionary, request.GET.get('category', ''))
+    describe = (not dictionary.is_simple and picture_practice.available(dictionary)
+        and (not request.user.is_authenticated or not picture_practice.excluded(request.user, dictionary)))
     return render(request, 'community_dictionary/practice.html', context(request, dictionary,
+        visitor_describe=describe,
         **practice_views.page_data(request, dictionary, rows, categories, public=True)))
 
 

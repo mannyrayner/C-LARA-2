@@ -4,7 +4,7 @@
 {% block extra_head %}{% endblock %}
 <link rel="stylesheet" href="{% static 'community_dictionary/app.css' %}?v=28">
 <script src="{% url 'community_dictionary:javascript-catalog' %}?language={{ community_ui_language }}" defer></script>
-{% if not public_browsing %}<script src="{% static 'community_dictionary/recorder.js' %}?v=3" defer></script>
+{% if not public_browsing or private_practice %}<script src="{% static 'community_dictionary/recorder.js' %}?v=3" defer></script>
 <script src="{% static 'community_dictionary/app.js' %}?v=17" defer></script>{% endif %}
 <script src="{% static 'community_dictionary/lexicon.js' %}?v=4" defer></script></head>
 <body data-user="{{ request.user.pk }}"><a class="skip" href="#main">{% translate "Skip to content" %}</a>
@@ -44,7 +44,7 @@
 {% if game_return %}<p class="game-return"><a class="button" href="{{ game_return.url }}" data-game-return data-token="{{ game_return.token }}" data-category="{{ game_return.category }}" data-word-prefix="{{ game_return.word_prefix }}" data-entry-prefix="{{ game_return.entry_prefix }}">{% translate "Back to game" %}</a></p>
 <script src="{% static 'community_dictionary/game_navigation.js' %}?v=1" defer></script>{% endif %}
 {% block content %}{% endblock %}</main>
-{% if not public_browsing %}<dialog data-leave-dialog aria-labelledby="leave-title" aria-describedby="leave-description">
+{% if not public_browsing or private_practice %}<dialog data-leave-dialog aria-labelledby="leave-title" aria-describedby="leave-description">
   <h2 id="leave-title">{% translate "Save before leaving?" %}</h2>
   <p id="leave-description">{% translate "Your changes have not been saved to the dictionary." %}</p>
   <p class="help" data-leave-permission hidden>{% translate "By choosing Save and leave, I confirm I have permission to share what I add with this dictionary." %}</p>

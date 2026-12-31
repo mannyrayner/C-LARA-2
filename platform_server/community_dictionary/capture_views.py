@@ -25,9 +25,12 @@ from .views import context, fail, saved, private_media_response, get_entry
 def url(study):
     return reverse('community_dictionary:capture-detail',args=[study.dictionary_id,study.pk])
 
-def own(request,pk,study_id):
-    dictionary=get_dictionary(request.user,pk)
-    study=get_object_or_404(PictureCapture,dictionary=dictionary,user=request.user,pk=study_id,expires_at__gt=timezone.now())
+def own(request,pk,study_id, *, media=False):
+    study=get_object_or_404(PictureCapture,dictionary_id=pk,user=request.user,pk=study_id,expires_at__gt=timezone.now())
+    # media() always calls capture.allowed, which revalidates private practice
+    # against the live source. Never relax membership for any other capture.
+    if not (media and study.input_mode == 'practice'):
+        get_dictionary(request.user, pk)
     if study.input_mode in {'refresh', 'improve'}: raise Http404
     if study.status=='discarded': raise Http404
     return study
@@ -215,7 +218,7 @@ def action(request,pk,study_id):
 
 @login_required
 def media(request,pk,study_id,kind):
-    study=own(request,pk,study_id)
+    study=own(request,pk,study_id,media=True)
     try: capture.allowed(study)
     except Conflict: raise Http404
     if kind=='picture': relative,mime=study.file_path,'image/jpeg'

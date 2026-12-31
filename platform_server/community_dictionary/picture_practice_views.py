@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _, gettext_lazy as L_
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from . import capture, capture_limits, picture_practice as practice, practice_hints, practice_recognition, tts, writing
 from .models import PictureCapture, CaptureSpeech, Participation
-from .permissions import get_dictionary
+from .picture_practice import get_practice_dictionary
 from .port_views import no_store
 from .services import Conflict, submit_once
 from .storage import path_for, prepare_upload, write_upload
@@ -116,10 +116,23 @@ def approved(form, user, dictionary):
     return values
 
 
-@login_required
+def submit_practice(request, dictionary, scope, callback, **kwargs):
+    return submit_once(request, dictionary, scope, callback,
+        resolve_dictionary=get_practice_dictionary, **kwargs)
+
+
+def practice_context(request, dictionary, **kwargs):
+    visitor = practice.public_revision(dictionary) is not None
+    return context(request, dictionary, public_browsing=visitor, private_practice=True,
+        picture_route='community_dictionary:public-media' if visitor else 'community_dictionary:practice-media',
+        hint_route='community_dictionary:public-media' if visitor else 'community_dictionary:media',
+        **kwargs)
+
+
+@login_required(login_url='community_dictionary:login')
 @require_http_methods(['GET', 'POST'])
 def start(request, pk):
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     if not practice.available(dictionary):
         return fail(request, _('The owner needs to enable Picture descriptions for a supported language.'), 409)
     category = request.GET.get('category', '')[:80]
@@ -155,7 +168,7 @@ def start(request, pk):
             def create(paths):
                 capture.locks()
                 get_user_model().objects.select_for_update().get(pk=request.user.pk)
-                current = get_dictionary(request.user, pk)
+                current = get_practice_dictionary(request.user, pk)
                 if not practice.available(current):
                     raise Conflict(_('Practice settings changed. Reload this page.'))
                 values = approved(form, request.user, current)
@@ -188,15 +201,19 @@ def start(request, pk):
                 remember_permission(request, current, values)
                 transaction.on_commit(lambda: practice.queue(str(study.pk)))
                 return url(study)
-            return saved(request, submit_once(request, dictionary, 'picture-practice', create, ignore_fields=('quote', 'permission')))
+            return saved(request, submit_practice(request, dictionary, 'picture-practice', create, ignore_fields=('quote', 'permission')))
         except (Conflict, forms.ValidationError, OSError) as exc:
             if not capture_limits.show_exhausted(request, exc):
                 form.add_error(None, _('The picture file is unavailable.') if isinstance(exc, OSError) else str(exc))
     if request.method == 'POST' and 'application/json' in request.headers.get('Accept', ''):
         return fail(request, form.errors.as_text() or _('Choose an available picture.'), 409)
     recent = PictureCapture.objects.filter(dictionary=dictionary, user=request.user, input_mode='practice',
-        expires_at__gt=timezone.now()).exclude(status='discarded').order_by('-created_at')[:8]
-    return no_store(render(request, 'community_dictionary/picture_practice_start.html', context(request, dictionary,
+        expires_at__gt=timezone.now()).exclude(status='discarded')
+    if practice.public_revision(dictionary) is not None:
+        recent = recent.filter(result__practice__quote__public_revision=practice.public_revision(dictionary),
+            source_image__in=practice.images(dictionary))
+    recent = recent.order_by('-created_at')[:8]
+    return no_store(render(request, 'community_dictionary/picture_practice_start.html', practice_context(request, dictionary,
         form=form, image=image, hints=practice_hints.material(image, dictionary),
         hint_language=tts.language_code(dictionary.language), recent=recent,
         category=category, needs_permission=needs_permission, **config,
@@ -225,7 +242,7 @@ def page(request, dictionary, study, form=None):
                 'estimate': tts.estimate_cost(target[part], 5 if part == 'word' else 10)})
         help_targets.append({**target, 'parts': parts})
     polling = study.status in {'waiting', 'processing'} or study.speech.filter(status__in=['waiting', 'running']).exists()
-    return no_store(render(request, 'community_dictionary/picture_practice_detail.html', context(request, dictionary,
+    return no_store(render(request, 'community_dictionary/picture_practice_detail.html', practice_context(request, dictionary,
         study=study, info=info, feedback=feedback, form=form, polling=polling, clip=clip,
         help_targets=help_targets,
         needs_permission=needs_permission, cost_summary=cost_summary(study),
@@ -238,7 +255,7 @@ def page(request, dictionary, study, form=None):
 @login_required
 @require_GET
 def detail(request, pk, study_id):
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     try:
         return page(request, dictionary, practice.own(request.user, dictionary, study_id))
     except Conflict as exc:
@@ -248,7 +265,7 @@ def detail(request, pk, study_id):
 @login_required
 @require_POST
 def action(request, pk, study_id):
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     try:
         study = practice.own(request.user, dictionary, study_id)
         choice = request.POST.get('action')
@@ -301,7 +318,7 @@ def action(request, pk, study_id):
                     remember_permission(request, dictionary, values)
                     transaction.on_commit(lambda: practice.queue(str(new.pk)))
                     return url(new)
-                return saved(request, submit_once(request, dictionary, f'practice-revise:{study.pk}', revise,
+                return saved(request, submit_practice(request, dictionary, f'practice-revise:{study.pk}', revise,
                     ignore_fields=('quote', 'permission')))
             def confirm(paths):
                 capture.locks()
@@ -329,7 +346,7 @@ def action(request, pk, study_id):
                 current.save(update_fields=['result', 'status', 'voice'])
                 transaction.on_commit(lambda: practice.queue(str(study.pk)))
                 return url(current)
-            return saved(request, submit_once(request, dictionary, f'practice-confirm:{study.pk}', confirm, ignore_fields=('quote', 'permission')))
+            return saved(request, submit_practice(request, dictionary, f'practice-confirm:{study.pk}', confirm, ignore_fields=('quote', 'permission')))
         if choice == 'listen_help':
             if request.POST.get('permission') != 'yes':
                 raise Conflict(_('Confirm the new audio request.'))
@@ -359,7 +376,7 @@ def action(request, pk, study_id):
                     current.save(update_fields=['result'])
                     transaction.on_commit(lambda: practice.queue(str(current.pk)))
                 return url(current)
-            return saved(request, submit_once(request, dictionary, f'practice-help:{study.pk}:{target}:{part}', listen_help))
+            return saved(request, submit_practice(request, dictionary, f'practice-help:{study.pk}:{target}:{part}', listen_help))
         if choice == 'listen':
             if request.POST.get('permission') != 'yes':
                 raise Conflict(_('Confirm the new audio request.'))
@@ -378,7 +395,7 @@ def action(request, pk, study_id):
                     CaptureSpeech.objects.create(capture=current, kind='feedback', text=feedback['text'], language=current.language)
                     transaction.on_commit(lambda: practice.queue(str(current.pk)))
                 return url(current)
-            return saved(request, submit_once(request, dictionary, f'practice-listen:{study.pk}', listen))
+            return saved(request, submit_practice(request, dictionary, f'practice-listen:{study.pk}', listen))
         if choice == 'continue':
             practice.queue(str(study.pk))
         elif choice == 'discard':
@@ -396,7 +413,7 @@ def action(request, pk, study_id):
 @login_required
 @require_GET
 def help_audio(request, pk, study_id, clip_id):
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     try:
         study = practice.own(request.user, dictionary, study_id)
         clip = get_object_or_404(study.speech, pk=clip_id,
@@ -410,8 +427,10 @@ def help_audio(request, pk, study_id, clip_id):
 @login_required
 @require_POST
 def end_session(request, pk):
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     request.session.pop(consent_key(dictionary), None)
+    if practice.public_revision(dictionary) is not None:
+        return redirect('community_dictionary:public-practice', pk=pk)
     return redirect('community_dictionary:practice', pk=pk)
 
 
@@ -421,7 +440,7 @@ def diagnostic_log(request, pk):
     """Private JSON export; owners see only individually opted-in attempts."""
     from django.http import JsonResponse
     from .permissions import require_owner
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     shared = request.GET.get('shared') == '1'
     try:
         limit = min(200, max(1, int(request.GET.get('limit', 200))))
@@ -476,7 +495,7 @@ def diagnostic_log(request, pk):
 @require_POST
 def report(request, pk, study_id):
     """Learner labels provide tuning evidence; no paid request or text rewriting."""
-    dictionary = get_dictionary(request.user, pk)
+    dictionary = get_practice_dictionary(request.user, pk)
     try:
         practice.own(request.user, dictionary, study_id)
         label = request.POST.get('problem', '')
