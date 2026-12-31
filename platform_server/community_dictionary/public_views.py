@@ -109,6 +109,7 @@ def entry(request, pk, entry_id, word_only=False):
     if item.is_simple and record.entry_type == 'word' and record.public_word:
         from .simple import detail
         return detail(request, item, record, visitor=True)
+    from .editorial import verse_lines
     row = public.row(record, item)
     if not row['word'] and not row['image'] and not row['audio']:
         raise Http404
@@ -132,6 +133,7 @@ def entry(request, pk, entry_id, word_only=False):
               selected_image__in=public.contributions(item).filter(kind='image'))).exclude(pk=record.pk)
     return render(request, 'community_dictionary/public_entry.html', context(request, item,
         reading_navigation=navigation,
+        verse_lines=verse_lines(record, row['word']),
         row=row, word_page=word_only, words=words,
         related_sentences=[public.row(e, item) for e in related],
         pictures=public.pictures_for(record, item) if word_only else row['images']),

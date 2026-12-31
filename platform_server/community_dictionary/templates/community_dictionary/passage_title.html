@@ -1,0 +1,1 @@
+<h1 dir="{{ dictionary.text_direction }}">{% for line in verse_lines %}<span class="verse-line">{{ line }}</span>{% if not forloop.last %} {% endif %}{% empty %}{{ passage_title }}{% endfor %}</h1>

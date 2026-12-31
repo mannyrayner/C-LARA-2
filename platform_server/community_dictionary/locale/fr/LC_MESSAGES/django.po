@@ -9209,3 +9209,58 @@ msgstr "Choisir ou remplacer l’image"
 
 msgid "No picture available"
 msgstr "Aucune image disponible"
+
+msgid "The passage has changed. Reload before setting line breaks."
+msgstr ""
+"Le passage a changé. Rechargez la page avant de modifier les retours à la "
+"ligne."
+
+msgid "The line breaks have changed. Reload the page."
+msgstr "Les retours à la ligne ont changé. Rechargez la page."
+
+msgid "Change line breaks only. Keep every word and omit blank lines."
+msgstr ""
+"Modifiez uniquement les retours à la ligne. Conservez tous les mots et "
+"évitez les lignes vides."
+
+msgid "Reload and review the pronunciation for the current word and meaning."
+msgstr ""
+"Rechargez la page et vérifiez la prononciation du mot dans son sens actuel."
+
+msgid "The earlier recording is incomplete."
+msgstr "L’ancien enregistrement est incomplet."
+
+msgid "The recording could not be copied. No changes were made."
+msgstr ""
+"Impossible de copier l’enregistrement. Aucune modification n’a été apportée."
+
+msgid "Set verse line breaks"
+msgstr "Définir les fins de vers"
+
+msgid ""
+"Start a new line with Enter. To remove the breaks, put the passage on one "
+"line."
+msgstr ""
+"Appuyez sur Entrée pour commencer un vers. Pour supprimer les retours à la "
+"ligne, placez tout le passage sur une seule ligne."
+
+msgid ""
+"Keep the same words and punctuation. The recording and vocabulary links will"
+" stay in place."
+msgstr ""
+"Conservez les mots et la ponctuation. L’enregistrement et les liens vers le "
+"vocabulaire seront préservés."
+
+msgid "Save line breaks"
+msgstr "Enregistrer les retours à la ligne"
+
+msgid "I listened and the pronunciation still fits this meaning."
+msgstr ""
+"J’ai écouté l’enregistrement et la prononciation convient toujours pour ce "
+"sens."
+
+msgid "Use this recording again"
+msgstr "Réutiliser cet enregistrement"
+
+msgid "Check earlier recordings in Contributions & versions"
+msgstr "Consulter les anciens enregistrements dans Contributions et versions"

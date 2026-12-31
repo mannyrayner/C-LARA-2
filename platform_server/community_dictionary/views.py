@@ -339,7 +339,12 @@ def entry_detail(request, pk, entry_id):
         link_form = LinkWordForm(dictionary=dictionary, source_entry_id=entry.pk)
         link_form.fields['word_entry'].queryset = link_form.fields['word_entry'].queryset.exclude(pk__in=[e.pk for e in extra_words])
     contributions = [c for c in entry.contributions.all() if c.status not in {'removed', 'withdrawn', 'rejected'} or (c.status == 'rejected' and (c.author_id == request.user.pk or is_editor(request.user, dictionary)))]
+    from .editorial import matches_previous_sense, verse_lines
+    from .lexicon import recordings
+    can_restore = (entry.entry_type == 'word' and is_editor(request.user, dictionary)
+                   and not recordings(entry, dictionary))
     for contribution in contributions:
+        contribution.can_confirm_pronunciation = can_restore and matches_previous_sense(contribution, entry, dictionary)
         contribution.outdated_tts = outdated_tts(contribution, entry, dictionary)
         from .text import FIELDS
         contribution.component_version = getattr(entry, FIELDS.get(contribution.text_field, ('current_text', 'text_version'))[1])
@@ -347,6 +352,7 @@ def entry_detail(request, pk, entry_id):
     members_requests = entry.requests.select_related('partnership', 'created_by', 'completed_with').prefetch_related('responses')
     from .capture import sentence_context
     sentence_data = sentence_context(entry)
+    sentence_data['verse_lines'] = verse_lines(entry, entry.word)
     linked_rows = [word_row(e, dictionary) for e in extra_words]
     # Sentence links and picture tags often point to the same word. Keep one
     # playable row per entry (not spelling: identical lemmas can have senses).
@@ -405,6 +411,10 @@ def review(request, pk, contribution_id):
         return redirect(entry_url(contribution.entry))
     require_editor(request.user, dictionary)
     try:
+        if action == 'confirm-pronunciation':
+            from .editorial import confirm_pronunciation
+            confirm_pronunciation(request.user, pk, contribution.entry_id, contribution.pk, request.POST)
+            return redirect(entry_url(contribution.entry))
         with transaction.atomic():
             Dictionary.objects.select_for_update().get(pk=pk)
             get_dictionary(request.user, pk)
@@ -419,6 +429,9 @@ def review(request, pk, contribution_id):
                 contribution.status = 'rejected'
                 contribution.save(update_fields=['status'])
                 event(dictionary, request.user, action, entry, f'Contribution {contribution.pk}: {request.POST.get("reason", "")}'[:400])
+            elif action == 'verse':
+                from .editorial import set_line_breaks
+                set_line_breaks(dictionary, entry, contribution, request.user, request.POST)
             elif action == 'restore':
                 from .text import FIELDS
                 if contribution.kind != 'text' or contribution.status != 'accepted' or contribution.text_field not in FIELDS:
